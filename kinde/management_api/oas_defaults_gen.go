@@ -3,6 +3,22 @@
 package management_api
 
 // setDefaults set default value of fields.
+func (s *CreateDirectoryReq) setDefaults() {
+	{
+		val := bool(false)
+		s.IsEnabled.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
+func (s *CreateMeterUsageRecordReq) setDefaults() {
+	{
+		val := CreateMeterUsageRecordReqMeterTypeCode("absolute")
+		s.MeterTypeCode.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *CreateOrganizationInviteReq) setDefaults() {
 	{
 		val := bool(false)
@@ -19,9 +35,9 @@ func (s *ReplaceMFAReq) setDefaults() {
 }
 
 // setDefaults set default value of fields.
-func (s *ReplaceOrganizationMFAReq) setDefaults() {
+func (s *SetUserPasswordReq) setDefaults() {
 	{
-		val := bool(true)
-		s.IsRecoveryCodesEnabled.SetTo(val)
+		val := bool(false)
+		s.IsRevokeSessions.SetTo(val)
 	}
 }

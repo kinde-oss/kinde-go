@@ -1070,6 +1070,72 @@ func decodeAddRoleScopeParams(args [1]string, argsEscaped bool, r *http.Request)
 	return params, nil
 }
 
+// CreateApplicationNativeAppParams is parameters of createApplicationNativeApp operation.
+type CreateApplicationNativeAppParams struct {
+	// The application's ID / client ID.
+	ApplicationID string
+}
+
+func unpackCreateApplicationNativeAppParams(packed middleware.Parameters) (params CreateApplicationNativeAppParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "application_id",
+			In:   "path",
+		}
+		params.ApplicationID = packed[key].(string)
+	}
+	return params
+}
+
+func decodeCreateApplicationNativeAppParams(args [1]string, argsEscaped bool, r *http.Request) (params CreateApplicationNativeAppParams, _ error) {
+	// Decode path: application_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "application_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.ApplicationID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "application_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // CreateOrganizationInviteParams is parameters of createOrganizationInvite operation.
 type CreateOrganizationInviteParams struct {
 	// The organization's code.
@@ -1088,6 +1154,138 @@ func unpackCreateOrganizationInviteParams(packed middleware.Parameters) (params 
 }
 
 func decodeCreateOrganizationInviteParams(args [1]string, argsEscaped bool, r *http.Request) (params CreateOrganizationInviteParams, _ error) {
+	// Decode path: org_code.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "org_code",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.OrgCode = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "org_code",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// CreateOrganizationPermissionParams is parameters of CreateOrganizationPermission operation.
+type CreateOrganizationPermissionParams struct {
+	// The organization's code.
+	OrgCode string
+}
+
+func unpackCreateOrganizationPermissionParams(packed middleware.Parameters) (params CreateOrganizationPermissionParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "org_code",
+			In:   "path",
+		}
+		params.OrgCode = packed[key].(string)
+	}
+	return params
+}
+
+func decodeCreateOrganizationPermissionParams(args [1]string, argsEscaped bool, r *http.Request) (params CreateOrganizationPermissionParams, _ error) {
+	// Decode path: org_code.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "org_code",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.OrgCode = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "org_code",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// CreateOrganizationRoleParams is parameters of CreateOrganizationRole operation.
+type CreateOrganizationRoleParams struct {
+	// The organization's code.
+	OrgCode string
+}
+
+func unpackCreateOrganizationRoleParams(packed middleware.Parameters) (params CreateOrganizationRoleParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "org_code",
+			In:   "path",
+		}
+		params.OrgCode = packed[key].(string)
+	}
+	return params
+}
+
+func decodeCreateOrganizationRoleParams(args [1]string, argsEscaped bool, r *http.Request) (params CreateOrganizationRoleParams, _ error) {
 	// Decode path: org_code.
 	if err := func() error {
 		param := args[0]
@@ -2156,6 +2354,262 @@ func decodeDeleteApplicationParams(args [1]string, argsEscaped bool, r *http.Req
 		return params, &ogenerrors.DecodeParamError{
 			Name: "application_id",
 			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// DeleteApplicationNativeAppParams is parameters of deleteApplicationNativeApp operation.
+type DeleteApplicationNativeAppParams struct {
+	// The application's ID / client ID.
+	ApplicationID string
+	// The identifier of the native app.
+	NativeAppID int
+}
+
+func unpackDeleteApplicationNativeAppParams(packed middleware.Parameters) (params DeleteApplicationNativeAppParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "application_id",
+			In:   "path",
+		}
+		params.ApplicationID = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "native_app_id",
+			In:   "path",
+		}
+		params.NativeAppID = packed[key].(int)
+	}
+	return params
+}
+
+func decodeDeleteApplicationNativeAppParams(args [2]string, argsEscaped bool, r *http.Request) (params DeleteApplicationNativeAppParams, _ error) {
+	// Decode path: application_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "application_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.ApplicationID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "application_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: native_app_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "native_app_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToInt(val)
+				if err != nil {
+					return err
+				}
+
+				params.NativeAppID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "native_app_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// DeleteBillingAgreementParams is parameters of deleteBillingAgreement operation.
+type DeleteBillingAgreementParams struct {
+	// The ID of the billing agreement to cancel.
+	AgreementID string
+	// When the cancellation takes effect. Defaults to the
+	// cancellation timing of the plan version the customer agreed
+	// to.
+	CancelAt OptNilDeleteBillingAgreementCancelAt
+}
+
+func unpackDeleteBillingAgreementParams(packed middleware.Parameters) (params DeleteBillingAgreementParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "agreement_id",
+			In:   "path",
+		}
+		params.AgreementID = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "cancel_at",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.CancelAt = v.(OptNilDeleteBillingAgreementCancelAt)
+		}
+	}
+	return params
+}
+
+func decodeDeleteBillingAgreementParams(args [1]string, argsEscaped bool, r *http.Request) (params DeleteBillingAgreementParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode path: agreement_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "agreement_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.AgreementID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "agreement_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode query: cancel_at.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "cancel_at",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotCancelAtVal DeleteBillingAgreementCancelAt
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotCancelAtVal = DeleteBillingAgreementCancelAt(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.CancelAt.SetTo(paramsDotCancelAtVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.CancelAt.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "cancel_at",
+			In:   "query",
 			Err:  err,
 		}
 	}
@@ -3415,6 +3869,246 @@ func decodeDeleteOrganizationLogoParams(args [2]string, argsEscaped bool, r *htt
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "type",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// DeleteOrganizationPermissionParams is parameters of DeleteOrganizationPermission operation.
+type DeleteOrganizationPermissionParams struct {
+	// The organization's code.
+	OrgCode string
+	// The permission's ID.
+	PermissionID string
+}
+
+func unpackDeleteOrganizationPermissionParams(packed middleware.Parameters) (params DeleteOrganizationPermissionParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "org_code",
+			In:   "path",
+		}
+		params.OrgCode = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "permission_id",
+			In:   "path",
+		}
+		params.PermissionID = packed[key].(string)
+	}
+	return params
+}
+
+func decodeDeleteOrganizationPermissionParams(args [2]string, argsEscaped bool, r *http.Request) (params DeleteOrganizationPermissionParams, _ error) {
+	// Decode path: org_code.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "org_code",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.OrgCode = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "org_code",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: permission_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "permission_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.PermissionID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "permission_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// DeleteOrganizationRoleParams is parameters of DeleteOrganizationRole operation.
+type DeleteOrganizationRoleParams struct {
+	// The organization's code.
+	OrgCode string
+	// The role's ID.
+	RoleID string
+}
+
+func unpackDeleteOrganizationRoleParams(packed middleware.Parameters) (params DeleteOrganizationRoleParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "org_code",
+			In:   "path",
+		}
+		params.OrgCode = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "role_id",
+			In:   "path",
+		}
+		params.RoleID = packed[key].(string)
+	}
+	return params
+}
+
+func decodeDeleteOrganizationRoleParams(args [2]string, argsEscaped bool, r *http.Request) (params DeleteOrganizationRoleParams, _ error) {
+	// Decode path: org_code.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "org_code",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.OrgCode = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "org_code",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: role_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "role_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.RoleID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "role_id",
 			In:   "path",
 			Err:  err,
 		}
@@ -4864,6 +5558,126 @@ func decodeGetAPIParams(args [1]string, argsEscaped bool, r *http.Request) (para
 	return params, nil
 }
 
+// GetAPIApplicationScopesParams is parameters of getAPIApplicationScopes operation.
+type GetAPIApplicationScopesParams struct {
+	// API ID.
+	APIID string
+	// Application ID.
+	ApplicationID string
+}
+
+func unpackGetAPIApplicationScopesParams(packed middleware.Parameters) (params GetAPIApplicationScopesParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "api_id",
+			In:   "path",
+		}
+		params.APIID = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "application_id",
+			In:   "path",
+		}
+		params.ApplicationID = packed[key].(string)
+	}
+	return params
+}
+
+func decodeGetAPIApplicationScopesParams(args [2]string, argsEscaped bool, r *http.Request) (params GetAPIApplicationScopesParams, _ error) {
+	// Decode path: api_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "api_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.APIID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "api_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: application_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "application_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.ApplicationID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "application_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // GetAPIScopeParams is parameters of getAPIScope operation.
 type GetAPIScopeParams struct {
 	// API ID.
@@ -5906,6 +6720,72 @@ func decodeGetApplicationConnectionsParams(args [1]string, argsEscaped bool, r *
 	return params, nil
 }
 
+// GetApplicationNativeAppsParams is parameters of getApplicationNativeApps operation.
+type GetApplicationNativeAppsParams struct {
+	// The application's ID / client ID.
+	ApplicationID string
+}
+
+func unpackGetApplicationNativeAppsParams(packed middleware.Parameters) (params GetApplicationNativeAppsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "application_id",
+			In:   "path",
+		}
+		params.ApplicationID = packed[key].(string)
+	}
+	return params
+}
+
+func decodeGetApplicationNativeAppsParams(args [1]string, argsEscaped bool, r *http.Request) (params GetApplicationNativeAppsParams, _ error) {
+	// Decode path: application_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "application_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.ApplicationID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "application_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // GetApplicationPropertyValuesParams is parameters of getApplicationPropertyValues operation.
 type GetApplicationPropertyValuesParams struct {
 	// The application's ID / client ID.
@@ -6748,6 +7628,653 @@ func decodeGetBillingEntitlementsParams(args [0]string, argsEscaped bool, r *htt
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "expand",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetBillingMeterUsageParams is parameters of getBillingMeterUsage operation.
+type GetBillingMeterUsageParams struct {
+	// Number of results per page. Defaults to the API page size limit if parameter not sent. Must be
+	// between 1 and that limit.
+	PageSize OptNilInt
+	// The ID of the meter usage record to start after.
+	StartingAfter OptNilString
+	// The ID of the meter usage record to end before.
+	EndingBefore OptNilString
+	// The billing agreement to retrieve meter usage for.
+	CustomerAgreementID string
+	// The feature code to retrieve meter usage for.
+	FeatureCode string
+	// When true, include usage records from every billing cycle. Defaults to false (current cycle only).
+	// The grant snapshot stays grant-relative and is not the listed page.
+	AllCycles OptNilBool
+}
+
+func unpackGetBillingMeterUsageParams(packed middleware.Parameters) (params GetBillingMeterUsageParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "page_size",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.PageSize = v.(OptNilInt)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "starting_after",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.StartingAfter = v.(OptNilString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "ending_before",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.EndingBefore = v.(OptNilString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "customer_agreement_id",
+			In:   "query",
+		}
+		params.CustomerAgreementID = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "feature_code",
+			In:   "query",
+		}
+		params.FeatureCode = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "all_cycles",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.AllCycles = v.(OptNilBool)
+		}
+	}
+	return params
+}
+
+func decodeGetBillingMeterUsageParams(args [0]string, argsEscaped bool, r *http.Request) (params GetBillingMeterUsageParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Set default value for query: page_size.
+	{
+		val := int(500)
+		params.PageSize.SetTo(val)
+	}
+	// Decode query: page_size.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "page_size",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotPageSizeVal int
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotPageSizeVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.PageSize.SetTo(paramsDotPageSizeVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "page_size",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: starting_after.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "starting_after",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotStartingAfterVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotStartingAfterVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.StartingAfter.SetTo(paramsDotStartingAfterVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "starting_after",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: ending_before.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "ending_before",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotEndingBeforeVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotEndingBeforeVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.EndingBefore.SetTo(paramsDotEndingBeforeVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "ending_before",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: customer_agreement_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "customer_agreement_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.CustomerAgreementID = c
+				return nil
+			}); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "customer_agreement_id",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: feature_code.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "feature_code",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.FeatureCode = c
+				return nil
+			}); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "feature_code",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Set default value for query: all_cycles.
+	{
+		val := bool(false)
+		params.AllCycles.SetTo(val)
+	}
+	// Decode query: all_cycles.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "all_cycles",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotAllCyclesVal bool
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToBool(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotAllCyclesVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.AllCycles.SetTo(paramsDotAllCyclesVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "all_cycles",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetBillingOneTimePurchasesParams is parameters of getBillingOneTimePurchases operation.
+type GetBillingOneTimePurchasesParams struct {
+	// Number of results per page. Defaults to 10 if parameter not sent.
+	PageSize OptNilInt
+	// The ID of the one-time purchase to start after.
+	StartingAfter OptNilString
+	// The ID of the one-time purchase to end before.
+	EndingBefore OptNilString
+	// The ID of the billing customer to retrieve one-time purchases for.
+	CustomerID string
+	// The feature code to filter by purchases of that feature only.
+	FeatureCode OptNilString
+	// When true, include feature_totals aggregated from every current purchase that matches the filters.
+	// Defaults to false. The property is omitted when false.
+	FeatureTotals OptNilBool
+}
+
+func unpackGetBillingOneTimePurchasesParams(packed middleware.Parameters) (params GetBillingOneTimePurchasesParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "page_size",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.PageSize = v.(OptNilInt)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "starting_after",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.StartingAfter = v.(OptNilString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "ending_before",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.EndingBefore = v.(OptNilString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "customer_id",
+			In:   "query",
+		}
+		params.CustomerID = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "feature_code",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.FeatureCode = v.(OptNilString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "feature_totals",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.FeatureTotals = v.(OptNilBool)
+		}
+	}
+	return params
+}
+
+func decodeGetBillingOneTimePurchasesParams(args [0]string, argsEscaped bool, r *http.Request) (params GetBillingOneTimePurchasesParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: page_size.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "page_size",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotPageSizeVal int
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotPageSizeVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.PageSize.SetTo(paramsDotPageSizeVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "page_size",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: starting_after.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "starting_after",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotStartingAfterVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotStartingAfterVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.StartingAfter.SetTo(paramsDotStartingAfterVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "starting_after",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: ending_before.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "ending_before",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotEndingBeforeVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotEndingBeforeVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.EndingBefore.SetTo(paramsDotEndingBeforeVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "ending_before",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: customer_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "customer_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.CustomerID = c
+				return nil
+			}); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "customer_id",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: feature_code.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "feature_code",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotFeatureCodeVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotFeatureCodeVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.FeatureCode.SetTo(paramsDotFeatureCodeVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "feature_code",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Set default value for query: feature_totals.
+	{
+		val := bool(false)
+		params.FeatureTotals.SetTo(val)
+	}
+	// Decode query: feature_totals.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "feature_totals",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotFeatureTotalsVal bool
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToBool(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotFeatureTotalsVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.FeatureTotals.SetTo(paramsDotFeatureTotalsVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "feature_totals",
 			In:   "query",
 			Err:  err,
 		}
@@ -7983,6 +9510,228 @@ func decodeGetEventParams(args [1]string, argsEscaped bool, r *http.Request) (pa
 	return params, nil
 }
 
+// GetIdentitiesParams is parameters of getIdentities operation.
+type GetIdentitiesParams struct {
+	// The email address to find. Matched in full, and case-insensitively.
+	Email OptNilString
+	// The phone number to find, in E.164 format. Matched in full.
+	Phone OptNilString
+	// The username to find. Matched in full, and case-insensitively.
+	Username OptNilString
+	// Also search the social or enterprise identities on this connection for the
+	// given email. Can only be combined with `email`.
+	ConnectionID OptNilString
+}
+
+func unpackGetIdentitiesParams(packed middleware.Parameters) (params GetIdentitiesParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "email",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Email = v.(OptNilString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "phone",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Phone = v.(OptNilString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "username",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Username = v.(OptNilString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "connection_id",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.ConnectionID = v.(OptNilString)
+		}
+	}
+	return params
+}
+
+func decodeGetIdentitiesParams(args [0]string, argsEscaped bool, r *http.Request) (params GetIdentitiesParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: email.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "email",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotEmailVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotEmailVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Email.SetTo(paramsDotEmailVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "email",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: phone.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "phone",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotPhoneVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotPhoneVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Phone.SetTo(paramsDotPhoneVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "phone",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: username.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "username",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotUsernameVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotUsernameVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Username.SetTo(paramsDotUsernameVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "username",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: connection_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "connection_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotConnectionIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotConnectionIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ConnectionID.SetTo(paramsDotConnectionIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "connection_id",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // GetIdentityParams is parameters of GetIdentity operation.
 type GetIdentityParams struct {
 	// The unique identifier for the identity.
@@ -8949,6 +10698,72 @@ func decodeGetOrganizationInvitesParams(args [1]string, argsEscaped bool, r *htt
 	return params, nil
 }
 
+// GetOrganizationMFAParams is parameters of GetOrganizationMFA operation.
+type GetOrganizationMFAParams struct {
+	// The identifier for the organization.
+	OrgCode string
+}
+
+func unpackGetOrganizationMFAParams(packed middleware.Parameters) (params GetOrganizationMFAParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "org_code",
+			In:   "path",
+		}
+		params.OrgCode = packed[key].(string)
+	}
+	return params
+}
+
+func decodeGetOrganizationMFAParams(args [1]string, argsEscaped bool, r *http.Request) (params GetOrganizationMFAParams, _ error) {
+	// Decode path: org_code.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "org_code",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.OrgCode = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "org_code",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // GetOrganizationPasskeyParams is parameters of GetOrganizationPasskey operation.
 type GetOrganizationPasskeyParams struct {
 	// The organization's code.
@@ -9015,6 +10830,364 @@ func decodeGetOrganizationPasskeyParams(args [1]string, argsEscaped bool, r *htt
 	return params, nil
 }
 
+// GetOrganizationPermissionParams is parameters of GetOrganizationPermission operation.
+type GetOrganizationPermissionParams struct {
+	// The organization's code.
+	OrgCode string
+	// The permission's ID.
+	PermissionID string
+}
+
+func unpackGetOrganizationPermissionParams(packed middleware.Parameters) (params GetOrganizationPermissionParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "org_code",
+			In:   "path",
+		}
+		params.OrgCode = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "permission_id",
+			In:   "path",
+		}
+		params.PermissionID = packed[key].(string)
+	}
+	return params
+}
+
+func decodeGetOrganizationPermissionParams(args [2]string, argsEscaped bool, r *http.Request) (params GetOrganizationPermissionParams, _ error) {
+	// Decode path: org_code.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "org_code",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.OrgCode = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "org_code",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: permission_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "permission_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.PermissionID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "permission_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetOrganizationPermissionsParams is parameters of GetOrganizationPermissions operation.
+type GetOrganizationPermissionsParams struct {
+	// The organization's code.
+	OrgCode string
+	// Field and order to sort the result by. Defaults to key_asc.
+	Sort OptNilGetOrganizationPermissionsSort
+	// Number of results per page. Defaults to 10, at most 500.
+	PageSize OptNilInt
+	// A string to get the next page of results if there are more results.
+	NextToken OptNilString
+}
+
+func unpackGetOrganizationPermissionsParams(packed middleware.Parameters) (params GetOrganizationPermissionsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "org_code",
+			In:   "path",
+		}
+		params.OrgCode = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "sort",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Sort = v.(OptNilGetOrganizationPermissionsSort)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "page_size",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.PageSize = v.(OptNilInt)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "next_token",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.NextToken = v.(OptNilString)
+		}
+	}
+	return params
+}
+
+func decodeGetOrganizationPermissionsParams(args [1]string, argsEscaped bool, r *http.Request) (params GetOrganizationPermissionsParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode path: org_code.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "org_code",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.OrgCode = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "org_code",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode query: sort.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "sort",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotSortVal GetOrganizationPermissionsSort
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotSortVal = GetOrganizationPermissionsSort(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Sort.SetTo(paramsDotSortVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Sort.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "sort",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: page_size.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "page_size",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotPageSizeVal int
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotPageSizeVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.PageSize.SetTo(paramsDotPageSizeVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "page_size",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: next_token.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "next_token",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotNextTokenVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotNextTokenVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.NextToken.SetTo(paramsDotNextTokenVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "next_token",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // GetOrganizationPropertyValuesParams is parameters of GetOrganizationPropertyValues operation.
 type GetOrganizationPropertyValuesParams struct {
 	// The organization's code.
@@ -9074,6 +11247,126 @@ func decodeGetOrganizationPropertyValuesParams(args [1]string, argsEscaped bool,
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "org_code",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetOrganizationRoleParams is parameters of GetOrganizationRole operation.
+type GetOrganizationRoleParams struct {
+	// The organization's code.
+	OrgCode string
+	// The role's ID.
+	RoleID string
+}
+
+func unpackGetOrganizationRoleParams(packed middleware.Parameters) (params GetOrganizationRoleParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "org_code",
+			In:   "path",
+		}
+		params.OrgCode = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "role_id",
+			In:   "path",
+		}
+		params.RoleID = packed[key].(string)
+	}
+	return params
+}
+
+func decodeGetOrganizationRoleParams(args [2]string, argsEscaped bool, r *http.Request) (params GetOrganizationRoleParams, _ error) {
+	// Decode path: org_code.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "org_code",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.OrgCode = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "org_code",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: role_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "role_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.RoleID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "role_id",
 			In:   "path",
 			Err:  err,
 		}
@@ -9634,6 +11927,244 @@ func decodeGetOrganizationRoleUsersCountParams(args [2]string, argsEscaped bool,
 		return params, &ogenerrors.DecodeParamError{
 			Name: "role_id",
 			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetOrganizationRolesParams is parameters of GetOrganizationRoles operation.
+type GetOrganizationRolesParams struct {
+	// The organization's code.
+	OrgCode string
+	// Field and order to sort the result by.
+	Sort OptNilGetOrganizationRolesSort
+	// Number of results per page. Defaults to 10, at most 500.
+	PageSize OptNilInt
+	// A string to get the next page of results if there are more results.
+	NextToken OptNilString
+}
+
+func unpackGetOrganizationRolesParams(packed middleware.Parameters) (params GetOrganizationRolesParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "org_code",
+			In:   "path",
+		}
+		params.OrgCode = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "sort",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Sort = v.(OptNilGetOrganizationRolesSort)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "page_size",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.PageSize = v.(OptNilInt)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "next_token",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.NextToken = v.(OptNilString)
+		}
+	}
+	return params
+}
+
+func decodeGetOrganizationRolesParams(args [1]string, argsEscaped bool, r *http.Request) (params GetOrganizationRolesParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode path: org_code.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "org_code",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.OrgCode = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "org_code",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode query: sort.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "sort",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotSortVal GetOrganizationRolesSort
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotSortVal = GetOrganizationRolesSort(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Sort.SetTo(paramsDotSortVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Sort.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "sort",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: page_size.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "page_size",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotPageSizeVal int
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotPageSizeVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.PageSize.SetTo(paramsDotPageSizeVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "page_size",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: next_token.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "next_token",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotNextTokenVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotNextTokenVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.NextToken.SetTo(paramsDotNextTokenVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "next_token",
+			In:   "query",
 			Err:  err,
 		}
 	}
@@ -14715,6 +17246,72 @@ func decodeResetUsersMFAAllParams(args [1]string, argsEscaped bool, r *http.Requ
 	return params, nil
 }
 
+// RevertBillingAgreementCancellationParams is parameters of revertBillingAgreementCancellation operation.
+type RevertBillingAgreementCancellationParams struct {
+	// The ID of the billing agreement whose scheduled cancellation to revert.
+	AgreementID string
+}
+
+func unpackRevertBillingAgreementCancellationParams(packed middleware.Parameters) (params RevertBillingAgreementCancellationParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "agreement_id",
+			In:   "path",
+		}
+		params.AgreementID = packed[key].(string)
+	}
+	return params
+}
+
+func decodeRevertBillingAgreementCancellationParams(args [1]string, argsEscaped bool, r *http.Request) (params RevertBillingAgreementCancellationParams, _ error) {
+	// Decode path: agreement_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "agreement_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.AgreementID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "agreement_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // RevokeConnectedAppTokenParams is parameters of RevokeConnectedAppToken operation.
 type RevokeConnectedAppTokenParams struct {
 	// The unique sesssion id representing the login session of a user.
@@ -14832,6 +17429,72 @@ func decodeRotateApiKeyParams(args [1]string, argsEscaped bool, r *http.Request)
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "key_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// RotateDirectorySecretParams is parameters of rotateDirectorySecret operation.
+type RotateDirectorySecretParams struct {
+	// The directory's ID.
+	DirectoryID string
+}
+
+func unpackRotateDirectorySecretParams(packed middleware.Parameters) (params RotateDirectorySecretParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "directory_id",
+			In:   "path",
+		}
+		params.DirectoryID = packed[key].(string)
+	}
+	return params
+}
+
+func decodeRotateDirectorySecretParams(args [1]string, argsEscaped bool, r *http.Request) (params RotateDirectorySecretParams, _ error) {
+	// Decode path: directory_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "directory_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.DirectoryID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "directory_id",
 			In:   "path",
 			Err:  err,
 		}
@@ -15490,6 +18153,192 @@ func unpackUpdateApplicationParams(packed middleware.Parameters) (params UpdateA
 }
 
 func decodeUpdateApplicationParams(args [1]string, argsEscaped bool, r *http.Request) (params UpdateApplicationParams, _ error) {
+	// Decode path: application_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "application_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.ApplicationID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "application_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// UpdateApplicationNativeAppParams is parameters of updateApplicationNativeApp operation.
+type UpdateApplicationNativeAppParams struct {
+	// The application's ID / client ID.
+	ApplicationID string
+	// The identifier of the native app.
+	NativeAppID int
+}
+
+func unpackUpdateApplicationNativeAppParams(packed middleware.Parameters) (params UpdateApplicationNativeAppParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "application_id",
+			In:   "path",
+		}
+		params.ApplicationID = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "native_app_id",
+			In:   "path",
+		}
+		params.NativeAppID = packed[key].(int)
+	}
+	return params
+}
+
+func decodeUpdateApplicationNativeAppParams(args [2]string, argsEscaped bool, r *http.Request) (params UpdateApplicationNativeAppParams, _ error) {
+	// Decode path: application_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "application_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.ApplicationID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "application_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: native_app_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "native_app_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToInt(val)
+				if err != nil {
+					return err
+				}
+
+				params.NativeAppID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "native_app_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// UpdateApplicationNativeSignInParams is parameters of updateApplicationNativeSignIn operation.
+type UpdateApplicationNativeSignInParams struct {
+	// The application's ID / client ID.
+	ApplicationID string
+}
+
+func unpackUpdateApplicationNativeSignInParams(packed middleware.Parameters) (params UpdateApplicationNativeSignInParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "application_id",
+			In:   "path",
+		}
+		params.ApplicationID = packed[key].(string)
+	}
+	return params
+}
+
+func decodeUpdateApplicationNativeSignInParams(args [1]string, argsEscaped bool, r *http.Request) (params UpdateApplicationNativeSignInParams, _ error) {
 	// Decode path: application_id.
 	if err := func() error {
 		param := args[0]
@@ -16794,6 +19643,126 @@ func decodeUpdateOrganizationPasskeyParams(args [1]string, argsEscaped bool, r *
 	return params, nil
 }
 
+// UpdateOrganizationPermissionParams is parameters of UpdateOrganizationPermission operation.
+type UpdateOrganizationPermissionParams struct {
+	// The organization's code.
+	OrgCode string
+	// The permission's ID.
+	PermissionID string
+}
+
+func unpackUpdateOrganizationPermissionParams(packed middleware.Parameters) (params UpdateOrganizationPermissionParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "org_code",
+			In:   "path",
+		}
+		params.OrgCode = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "permission_id",
+			In:   "path",
+		}
+		params.PermissionID = packed[key].(string)
+	}
+	return params
+}
+
+func decodeUpdateOrganizationPermissionParams(args [2]string, argsEscaped bool, r *http.Request) (params UpdateOrganizationPermissionParams, _ error) {
+	// Decode path: org_code.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "org_code",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.OrgCode = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "org_code",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: permission_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "permission_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.PermissionID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "permission_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // UpdateOrganizationPropertiesParams is parameters of UpdateOrganizationProperties operation.
 type UpdateOrganizationPropertiesParams struct {
 	// The identifier for the organization.
@@ -16866,7 +19835,7 @@ type UpdateOrganizationPropertyParams struct {
 	OrgCode string
 	// The identifier for the property.
 	PropertyKey string
-	// The new property value.
+	// The new property value. Send an empty string to unset the property, so it reads back as not set.
 	Value string
 }
 
@@ -17020,6 +19989,126 @@ func decodeUpdateOrganizationPropertyParams(args [2]string, argsEscaped bool, r 
 		return params, &ogenerrors.DecodeParamError{
 			Name: "value",
 			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// UpdateOrganizationRoleParams is parameters of UpdateOrganizationRole operation.
+type UpdateOrganizationRoleParams struct {
+	// The organization's code.
+	OrgCode string
+	// The role's ID.
+	RoleID string
+}
+
+func unpackUpdateOrganizationRoleParams(packed middleware.Parameters) (params UpdateOrganizationRoleParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "org_code",
+			In:   "path",
+		}
+		params.OrgCode = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "role_id",
+			In:   "path",
+		}
+		params.RoleID = packed[key].(string)
+	}
+	return params
+}
+
+func decodeUpdateOrganizationRoleParams(args [2]string, argsEscaped bool, r *http.Request) (params UpdateOrganizationRoleParams, _ error) {
+	// Decode path: org_code.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "org_code",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.OrgCode = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "org_code",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: role_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "role_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.RoleID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "role_id",
+			In:   "path",
 			Err:  err,
 		}
 	}
@@ -17784,7 +20873,7 @@ type UpdateUserPropertyParams struct {
 	UserID string
 	// The identifier for the property.
 	PropertyKey string
-	// The new property value.
+	// The new property value. Send an empty string to unset the property, so it reads back as not set.
 	Value string
 }
 

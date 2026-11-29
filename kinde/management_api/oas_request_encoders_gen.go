@@ -175,6 +175,20 @@ func encodeCreateApplicationRequest(
 	return nil
 }
 
+func encodeCreateApplicationNativeAppRequest(
+	req *CreateApplicationNativeAppReq,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeCreateBillingAgreementRequest(
 	req *CreateBillingAgreementReq,
 	r *http.Request,
@@ -289,6 +303,34 @@ func encodeCreateOrganizationRequest(
 
 func encodeCreateOrganizationInviteRequest(
 	req *CreateOrganizationInviteReq,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeCreateOrganizationPermissionRequest(
+	req *CreateOrganizationPermissionReq,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeCreateOrganizationRoleRequest(
+	req *CreateOrganizationRoleReq,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -583,6 +625,34 @@ func encodeUpdateApplicationRequest(
 	return nil
 }
 
+func encodeUpdateApplicationNativeAppRequest(
+	req *UpdateApplicationNativeAppReq,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeUpdateApplicationNativeSignInRequest(
+	req *UpdateApplicationNativeSignInReq,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeUpdateApplicationTokensRequest(
 	req *UpdateApplicationTokensReq,
 	r *http.Request,
@@ -743,6 +813,26 @@ func encodeUpdateOrganizationPasskeyRequest(
 	return nil
 }
 
+func encodeUpdateOrganizationPermissionRequest(
+	req OptUpdateOrganizationPermissionReq,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	if !req.Set {
+		// Keep request with empty body if value is not set.
+		return nil
+	}
+	e := new(jx.Encoder)
+	{
+		if req.Set {
+			req.Encode(e)
+		}
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeUpdateOrganizationPropertiesRequest(
 	req *UpdateOrganizationPropertiesReq,
 	r *http.Request,
@@ -751,6 +841,26 @@ func encodeUpdateOrganizationPropertiesRequest(
 	e := new(jx.Encoder)
 	{
 		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeUpdateOrganizationRoleRequest(
+	req OptUpdateOrganizationRoleReq,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	if !req.Set {
+		// Keep request with empty body if value is not set.
+		return nil
+	}
+	e := new(jx.Encoder)
+	{
+		if req.Set {
+			req.Encode(e)
+		}
 	}
 	encoded := e.Bytes()
 	ht.SetBody(r, bytes.NewReader(encoded), contentType)

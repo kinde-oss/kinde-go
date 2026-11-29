@@ -32,6 +32,11 @@ type Invoker interface {
 	// AddAPIApplicationScope invokes addAPIApplicationScope operation.
 	//
 	// Add a scope to an API application.
+	// To add a scope of the Kinde Management API, the credential you call with must hold
+	// that scope itself. Otherwise the request is refused with a 403 and the code
+	// `SCOPE_MISSING`. A credential that holds `create:management_api_application_scopes`
+	// is exempt and can add any Management API scope, so give that scope only to fully
+	// trusted applications. Scopes of your own APIs are not restricted.
 	// <div>
 	// <code>create:api_application_scopes</code>
 	// </div>.
@@ -107,6 +112,12 @@ type Invoker interface {
 	// AddOrganizationUsers invokes AddOrganizationUsers operation.
 	//
 	// Add existing users to an organization.
+	// Every key in `roles` must be a business-wide role key, or the key of one of this organization's
+	// own roles while organization-managed roles are available on the business's plan. Any other key
+	// fails the whole request with `INVALID_ROLES` instead of being skipped.
+	// Users cannot be added to organizations that are managed by directory sync
+	// (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be
+	// made in the upstream identity provider.
 	// <div>
 	// <code>create:organization_users</code>
 	// </div>.
@@ -117,7 +128,7 @@ type Invoker interface {
 	//
 	// Add additional redirect callback URLs.
 	// <div>
-	// <code>create:applications_redirect_uris</code>
+	// <code>create:application_redirect_uris</code>
 	// </div>.
 	//
 	// POST /api/v1/applications/{app_id}/auth_redirect_urls
@@ -126,7 +137,7 @@ type Invoker interface {
 	//
 	// Add scope to role.
 	// <div>
-	// <code>create:role_scopes</code>
+	// <code>update:role_permissions</code>
 	// </div>.
 	//
 	// POST /api/v1/roles/{role_id}/scopes
@@ -134,6 +145,12 @@ type Invoker interface {
 	// CreateApiKey invokes createApiKey operation.
 	//
 	// Create a new API key.
+	// Some scopes of the Kinde Management API cannot be given to an API key, for example
+	// the scopes for an application's native apps. A request that includes one of them in
+	// `scope_ids` is refused with a 400 and the code `SCOPE_NOT_ALLOWED`, and the message
+	// names the scopes. This applies whichever credential you call with, including one
+	// that holds the scope itself. Use an M2M application for those scopes. Scopes of
+	// your own APIs are not restricted.
 	// <div>
 	// <code>create:api_keys</code>
 	// </div>.
@@ -149,10 +166,35 @@ type Invoker interface {
 	//
 	// POST /api/v1/applications
 	CreateApplication(ctx context.Context, request *CreateApplicationReq) (CreateApplicationRes, error)
+	// CreateApplicationNativeApp invokes createApplicationNativeApp operation.
+	//
+	// Registers an Android app (package name and SHA-256 signing-certificate
+	// fingerprints) or an iOS app (Team ID and bundle ID) for an application, so it
+	// can use passkeys for the domain without a browser.
+	// By default an application can register up to 10 native apps, iOS and Android together.
+	// Registering more returns `NATIVE_APP_LIMIT_REACHED`.
+	// <div>
+	// <code>create:application_native_apps</code>
+	// </div>
+	// A request that sets `attestation_requirement` to `required`, or
+	// `allow_app_attest_development` to `true`, also requires the
+	// `update:application_native_apps` scope.
+	//
+	// POST /api/v1/applications/{application_id}/native_apps
+	CreateApplicationNativeApp(ctx context.Context, request *CreateApplicationNativeAppReq, params CreateApplicationNativeAppParams) (CreateApplicationNativeAppRes, error)
 	// CreateBillingAgreement invokes createBillingAgreement operation.
 	//
 	// Creates a new billing agreement based on the plan code passed, and cancels the customer's existing
-	// agreements
+	// agreements. Existing agreements are cancelled even if they belong to a different billing group.
+	// The new plan must be the same customer type as the customer (organization or user).
+	// Changing plan starts a new subscription. One-time purchases stay
+	// on the previous agreement and are no longer current. Buying the
+	// same item on the new plan is a new purchase. This does not refund
+	// what was already paid.
+	// `plan_version` selects a published version of `plan_code`. When it
+	// is omitted, the latest version is assigned. Posting the customer's
+	// current plan_code does not change their version. `plan_version` is
+	// required to move them onto a different published version.
 	// <div>
 	// <code>create:billing_agreements</code>
 	// </div>.
@@ -179,7 +221,12 @@ type Invoker interface {
 	CreateConnection(ctx context.Context, request *CreateConnectionReq) (CreateConnectionRes, error)
 	// CreateDirectory invokes createDirectory operation.
 	//
-	// Create a new SCIM directory for user and group synchronization.
+	// Create a new SCIM directory for user and group synchronization. The response
+	// includes the directory's secret token. Store it securely: the API does not return
+	// it again, and a lost token can only be replaced by rotating it.
+	// The directory starts disabled unless you send `is_enabled: true`. Your identity
+	// provider can sync users and groups into it straight away, but the organization is
+	// not managed by directory sync until you enable it with the update endpoint.
 	// <div>
 	// <code>create:scim_directories</code>
 	// </div>.
@@ -206,7 +253,40 @@ type Invoker interface {
 	CreateFeatureFlag(ctx context.Context, request *CreateFeatureFlagReq) (CreateFeatureFlagRes, error)
 	// CreateMeterUsageRecord invokes createMeterUsageRecord operation.
 	//
-	// Create a new meter usage record
+	// Create a new meter usage record against a billing agreement
+	// and feature.
+	// Metered one-time features can receive usage after the customer
+	// has completed their first purchase of that feature.
+	// `meter_type_code` chooses how this record updates the running
+	// total. The caller is responsible for sending the correct type
+	// and value. `meter_usage_timestamp` is stored on the record
+	// (and, for plan-metered entitlements, sent to the billing
+	// provider). It does not choose a billing cycle, does not
+	// insert the record in timestamp order, and does not change
+	// the running-total arithmetic.
+	// Running-total rules:
+	// - `absolute` (default): replaces the running total with
+	// `meter_value`.
+	// - `delta`: adds `meter_value` to the last calculated running
+	// total.
+	// Which running total is updated:
+	// - Plan-metered entitlements, and one-time features that expire
+	// at the end of the current billing cycle: the current
+	// billing cycle total. A new cycle starts at 0.
+	// - One-time features that never expire: a lifetime total for
+	// that agreement and feature. Every accepted record updates
+	// it, including records whose `meter_usage_timestamp` is
+	// before the first paid purchase. This total does not reset
+	// when the billing cycle rolls.
+	// The response includes the created record `id` and a grant
+	// snapshot (`units_granted`, `current_usage`, and
+	// `expiration_policy_code` when the grant is a one-time
+	// purchase) so the caller can tell whether usage has exceeded
+	// the grant without a follow-up GET. `current_usage` is that
+	// grant-relative running total after this record. Grant fields
+	// are omitted when there is no current grant. `units_granted`
+	// is also omitted when the grant is unlimited; an unlimited
+	// one-time grant still returns `expiration_policy_code`.
 	// <div>
 	// <code>create:meter_usage</code>
 	// </div>.
@@ -241,6 +321,34 @@ type Invoker interface {
 	//
 	// POST /api/v1/organization/{org_code}/invites
 	CreateOrganizationInvite(ctx context.Context, request *CreateOrganizationInviteReq, params CreateOrganizationInviteParams) (CreateOrganizationInviteRes, error)
+	// CreateOrganizationPermission invokes CreateOrganizationPermission operation.
+	//
+	// Define a permission that belongs to an organization. An organization can have up to 100
+	// permissions of its own.
+	// Organization-managed permissions are permissions an organization defines for itself. Only that
+	// organization's own roles can hold them, they appear in tokens through those roles, and they are
+	// available on the Scale plan alongside organization-managed roles (they use the same scopes). If
+	// the business moves off Scale they stay stored but stop appearing in tokens. They are not available
+	// on the Kinde business.
+	// <div>
+	// <code>create:organization_roles</code>
+	// </div>.
+	//
+	// POST /api/v1/organizations/{org_code}/permissions
+	CreateOrganizationPermission(ctx context.Context, request *CreateOrganizationPermissionReq, params CreateOrganizationPermissionParams) (CreateOrganizationPermissionRes, error)
+	// CreateOrganizationRole invokes CreateOrganizationRole operation.
+	//
+	// Create a role that belongs to an organization. An organization can have up to 100 roles of its own.
+	// Organization-managed roles are roles an organization owns. They can only be assigned to members of
+	// that organization, they hold only the permissions the business marks as
+	// `is_organization_role_assignable`, and they are available on the Scale plan. If the business moves
+	// off Scale they stay stored but stop appearing in tokens and permission checks.
+	// <div>
+	// <code>create:organization_roles</code>
+	// </div>.
+	//
+	// POST /api/v1/organizations/{org_code}/roles
+	CreateOrganizationRole(ctx context.Context, request *CreateOrganizationRoleReq, params CreateOrganizationRoleParams) (CreateOrganizationRoleRes, error)
 	// CreateOrganizationUserPermission invokes CreateOrganizationUserPermission operation.
 	//
 	// Add permission to an organization user.
@@ -253,6 +361,9 @@ type Invoker interface {
 	// CreateOrganizationUserRole invokes CreateOrganizationUserRole operation.
 	//
 	// Add role to an organization user.
+	// Roles cannot be added to users in organizations managed by directory sync
+	// (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be
+	// made in the upstream identity provider.
 	// <div>
 	// <code>create:organization_user_roles</code>
 	// </div>.
@@ -300,6 +411,10 @@ type Invoker interface {
 	// Creates a user record and optionally zero or more identities for the user. An example identity
 	// could be the email
 	// address of the user.
+	// Users cannot be created in an organization managed by directory sync
+	// (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be
+	// made in the upstream identity provider. If `organization_code` is omitted, this also applies to
+	// the default registration organization.
 	// <div>
 	// <code>create:users</code>
 	// </div>.
@@ -325,6 +440,11 @@ type Invoker interface {
 	// CreateUserIdentity invokes CreateUserIdentity operation.
 	//
 	// Creates an identity for a user.
+	// Identities cannot be added to a user managed by directory sync (`USER_MANAGED_BY_DIRECTORY_SYNC`);
+	// user and role changes must be made in the upstream identity provider.
+	// Adding an `enterprise` identity pre-provisions the user for that connection and replaces all of
+	// their other identities. A user with an enterprise identity cannot be given any other identity
+	// (`CANNOT_ADD_ENTERPRISE_USER_IDENTITY`).
 	// <div>
 	// <code>create:user_identities</code>
 	// </div>.
@@ -353,7 +473,7 @@ type Invoker interface {
 	//
 	// Delete an API application scope you previously created.
 	// <div>
-	// <code>delete:apis_application_scopes</code>
+	// <code>delete:api_application_scopes</code>
 	// </div>.
 	//
 	// DELETE /api/v1/apis/{api_id}/applications/{application_id}/scopes/{scope_id}
@@ -362,7 +482,7 @@ type Invoker interface {
 	//
 	// Delete an API scope you previously created.
 	// <div>
-	// <code>delete:apis_scopes</code>
+	// <code>delete:api_scopes</code>
 	// </div>.
 	//
 	// DELETE /api/v1/apis/{api_id}/scopes/{scope_id}
@@ -385,11 +505,66 @@ type Invoker interface {
 	//
 	// DELETE /api/v1/applications/{application_id}
 	DeleteApplication(ctx context.Context, params DeleteApplicationParams) (DeleteApplicationRes, error)
+	// DeleteApplicationNativeApp invokes deleteApplicationNativeApp operation.
+	//
+	// Removes a registered native app from an application.
+	// <div>
+	// <code>delete:application_native_apps</code>
+	// </div>.
+	//
+	// DELETE /api/v1/applications/{application_id}/native_apps/{native_app_id}
+	DeleteApplicationNativeApp(ctx context.Context, params DeleteApplicationNativeAppParams) (DeleteApplicationNativeAppRes, error)
+	// DeleteBillingAgreement invokes deleteBillingAgreement operation.
+	//
+	// Cancels a billing agreement. The same action as Cancel plan in
+	// the self-serve portal and on the admin billing page.
+	// When the cancellation takes effect is decided by `cancel_at`, or,
+	// when it is omitted, by the cancellation timing of the plan version
+	// the customer agreed to:
+	// - `immediately` expires the agreement in Kinde (sets `expires_on`)
+	// and cancels the linked billing-provider subscription when one
+	// exists. The response code is `AGREEMENT_DELETED`.
+	// - `min_period_end` and `max_period_end` schedule the cancellation
+	// for the end of the earliest or the latest billing period of the
+	// subscription's charges. The agreement stays active, and the
+	// customer keeps their entitlements, until `cancels_on`, which the
+	// response returns with code `AGREEMENT_CANCELLATION_SCHEDULED`.
+	// The scheduled cancellation can be taken back with
+	// `DELETE /api/v1/billing/agreements/{agreement_id}/cancellation`
+	// until then. Without a provider subscription the end of the
+	// current billing cycle is used; with no known period end, or
+	// one that has already passed or is less than 15 minutes away,
+	// the agreement is cancelled immediately.
+	// A scheduled cancellation is idempotent: a further request for
+	// the same agreement without `cancel_at`, or with a deferred value,
+	// answers `AGREEMENT_CANCELLATION_SCHEDULED` with the existing
+	// `cancels_on` before any other check and runs no workflow.
+	// `cancel_at=immediately` on a scheduled agreement ends it now.
+	// One-time purchases stay on this agreement. Once it expires they
+	// are no longer current and do not appear on GET one-time
+	// purchases; for a scheduled cancellation that happens on
+	// `cancels_on`. This does not refund what was already paid.
+	// Proration on cancellation follows the environment billing
+	// settings for both immediate and scheduled cancellations.
+	// Invoice-now applies to immediate cancellations only: a scheduled
+	// cancellation always receives the final period invoice, usage
+	// included, at the effective date. Neither can be overridden on
+	// this request.
+	// If a live `user:plan_cancellation_request` workflow is attached,
+	// it runs first. A deny response returns HTTP 400 with
+	// `PLAN_CANCELLATION_BLOCKED_BY_WORKFLOW` and the agreement is not
+	// cancelled.
+	// <div>
+	// <code>delete:billing_agreements</code>
+	// </div>.
+	//
+	// DELETE /api/v1/billing/agreements/{agreement_id}
+	DeleteBillingAgreement(ctx context.Context, params DeleteBillingAgreementParams) (DeleteBillingAgreementRes, error)
 	// DeleteCallbackURLs invokes deleteCallbackURLs operation.
 	//
 	// Delete callback URLs.
 	// <div>
-	// <code>delete:applications_redirect_uris</code>
+	// <code>delete:application_redirect_uris</code>
 	// </div>.
 	//
 	// DELETE /api/v1/applications/{app_id}/auth_redirect_urls
@@ -452,6 +627,9 @@ type Invoker interface {
 	// DeleteIdentity invokes DeleteIdentity operation.
 	//
 	// Delete identity by ID.
+	// Identities cannot be deleted from a user managed by directory sync
+	// (`USER_MANAGED_BY_DIRECTORY_SYNC`); user and role changes must be made in the upstream identity
+	// provider.
 	// <div>
 	// <code>delete:identities</code>
 	// </div>.
@@ -479,6 +657,8 @@ type Invoker interface {
 	// DeleteOrganization invokes deleteOrganization operation.
 	//
 	// Delete an organization.
+	// Deletion is refused when a billing customer linked to the organization has agreements. Billing
+	// customers with no agreements are removed with the organization.
 	// <div>
 	// <code>delete:organizations</code>
 	// </div>.
@@ -531,6 +711,26 @@ type Invoker interface {
 	//
 	// DELETE /api/v1/organizations/{org_code}/logos/{type}
 	DeleteOrganizationLogo(ctx context.Context, params DeleteOrganizationLogoParams) (DeleteOrganizationLogoRes, error)
+	// DeleteOrganizationPermission invokes DeleteOrganizationPermission operation.
+	//
+	// Delete a permission the organization owns. The organization's roles that hold it lose it. This
+	// works on any plan.
+	// <div>
+	// <code>delete:organization_roles</code>
+	// </div>.
+	//
+	// DELETE /api/v1/organizations/{org_code}/permissions/{permission_id}
+	DeleteOrganizationPermission(ctx context.Context, params DeleteOrganizationPermissionParams) (DeleteOrganizationPermissionRes, error)
+	// DeleteOrganizationRole invokes DeleteOrganizationRole operation.
+	//
+	// Delete a role the organization owns. Members who hold it lose it. This works on any plan, so roles
+	// made while on Scale can be cleaned up after a downgrade.
+	// <div>
+	// <code>delete:organization_roles</code>
+	// </div>.
+	//
+	// DELETE /api/v1/organizations/{org_code}/roles/{role_id}
+	DeleteOrganizationRole(ctx context.Context, params DeleteOrganizationRoleParams) (DeleteOrganizationRoleRes, error)
 	// DeleteOrganizationUserAPIScope invokes deleteOrganizationUserAPIScope operation.
 	//
 	// Delete a scope from an organization user api you previously created.
@@ -552,6 +752,9 @@ type Invoker interface {
 	// DeleteOrganizationUserRole invokes DeleteOrganizationUserRole operation.
 	//
 	// Delete role for an organization user.
+	// Roles cannot be removed from users in organizations managed by directory sync
+	// (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be
+	// made in the upstream identity provider.
 	// <div>
 	// <code>delete:organization_user_roles</code>
 	// </div>.
@@ -589,7 +792,7 @@ type Invoker interface {
 	//
 	// Delete scope from role.
 	// <div>
-	// <code>delete:role_scopes</code>
+	// <code>delete:role_permissions</code>
 	// </div>.
 	//
 	// DELETE /api/v1/roles/{role_id}/scopes/{scope_id}
@@ -597,6 +800,8 @@ type Invoker interface {
 	// DeleteUser invokes deleteUser operation.
 	//
 	// Delete a user record.
+	// Users managed by directory sync cannot be deleted (`USER_MANAGED_BY_DIRECTORY_SYNC`); user and
+	// role changes must be made in the upstream identity provider.
 	// <div>
 	// <code>delete:users</code>
 	// </div>.
@@ -648,6 +853,16 @@ type Invoker interface {
 	//
 	// GET /api/v1/apis/{api_id}
 	GetAPI(ctx context.Context, params GetAPIParams) (GetAPIRes, error)
+	// GetAPIApplicationScopes invokes getAPIApplicationScopes operation.
+	//
+	// Retrieve the scopes of an API that an application has been granted. The application must be
+	// authorized to use the API.
+	// <div>
+	// <code>read:api_application_scopes</code>
+	// </div>.
+	//
+	// GET /api/v1/apis/{api_id}/applications/{application_id}/scopes
+	GetAPIApplicationScopes(ctx context.Context, params GetAPIApplicationScopesParams) (GetAPIApplicationScopesRes, error)
 	// GetAPIScope invokes getAPIScope operation.
 	//
 	// Retrieve API scope by API ID.
@@ -696,6 +911,11 @@ type Invoker interface {
 	// GetApplication invokes getApplication operation.
 	//
 	// Gets an application given the application's ID.
+	// The application's `client_secret` is included only when the credential you call
+	// with also holds `read:application_secrets`. Otherwise the field is left out and
+	// the rest of the application is returned as usual. For an M2M application, the
+	// scope counts when the application has been given it, even if its token does not
+	// list it.
 	// <div>
 	// <code>read:applications</code>
 	// </div>.
@@ -722,6 +942,18 @@ type Invoker interface {
 	//
 	// GET /api/v1/applications/{application_id}/connections
 	GetApplicationConnections(ctx context.Context, params GetApplicationConnectionsParams) (GetApplicationConnectionsRes, error)
+	// GetApplicationNativeApps invokes getApplicationNativeApps operation.
+	//
+	// Returns the iOS and Android apps registered for an application, and whether
+	// native (browserless) passkey sign-in is enabled for it. Registered Android apps
+	// are listed in the domain's `/.well-known/assetlinks.json` and iOS apps in its
+	// `/.well-known/apple-app-site-association`.
+	// <div>
+	// <code>read:application_native_apps</code>
+	// </div>.
+	//
+	// GET /api/v1/applications/{application_id}/native_apps
+	GetApplicationNativeApps(ctx context.Context, params GetApplicationNativeAppsParams) (GetApplicationNativeAppsRes, error)
 	// GetApplicationPropertyValues invokes getApplicationPropertyValues operation.
 	//
 	// Gets properties for an application by client ID.
@@ -758,6 +990,55 @@ type Invoker interface {
 	//
 	// GET /api/v1/billing/entitlements
 	GetBillingEntitlements(ctx context.Context, params GetBillingEntitlementsParams) (GetBillingEntitlementsRes, error)
+	// GetBillingMeterUsage invokes getBillingMeterUsage operation.
+	//
+	// Returns meter usage records for one billing agreement and feature.
+	// By default only records in the customer's current billing cycle
+	// are returned. Pass `all_cycles=true` to page every record for
+	// that meter.
+	// The response includes the same grant snapshot as POST
+	// (`units_granted`, `current_usage`, and
+	// `expiration_policy_code` when the grant is a one-time
+	// purchase). `current_usage` is the grant-relative running
+	// total after every accepted record — not the page sum. For
+	// never-expires one-time features that is the lifetime total
+	// (ingest-order absolute/delta). For cycle-end one-time
+	// features and plan-metered entitlements that is the current
+	// billing cycle total. Grant fields are omitted when there is
+	// no current grant. `units_granted` is also omitted when the
+	// grant is unlimited; an unlimited one-time grant still
+	// returns `expiration_policy_code`. `customer_agreement_id`
+	// and `feature_code` are on the response, not repeated on each
+	// record.
+	// <div>
+	// <code>read:meter_usage</code>
+	// </div>.
+	//
+	// GET /api/v1/billing/meter_usage
+	GetBillingMeterUsage(ctx context.Context, params GetBillingMeterUsageParams) (GetBillingMeterUsageRes, error)
+	// GetBillingOneTimePurchases invokes getBillingOneTimePurchases operation.
+	//
+	// Returns the current one-time purchases a billing customer has. A
+	// purchase is current when it is paid, belongs to an active
+	// agreement, and has not expired (`expires_on` is null or in the
+	// future). Pending, failed, void, and expired purchases are omitted.
+	// Changing plan (`POST /api/v1/billing/agreements`) or cancelling
+	// the agreement (`DELETE /api/v1/billing/agreements/{agreement_id}`)
+	// leaves those purchases on the previous agreement. They are no
+	// longer current, so they do not appear in this list.
+	// Each item is one purchase row. Repeat buys of the same feature are
+	// separate items. Pass `feature_totals=true` for per-feature
+	// aggregates across all current purchases matching the filters,
+	// not just the current page. Metered totals include
+	// `current_billing_cycle_usage` (this billing period) and
+	// `usage_since_first_purchased` (the ingest-order lifetime
+	// total for that agreement and feature).
+	// <div>
+	// <code>read:billing_one_time_purchases</code>
+	// </div>.
+	//
+	// GET /api/v1/billing/one_time_purchases
+	GetBillingOneTimePurchases(ctx context.Context, params GetBillingOneTimePurchasesParams) (GetBillingOneTimePurchasesRes, error)
 	// GetBusiness invokes getBusiness operation.
 	//
 	// Get your business details.
@@ -824,7 +1105,9 @@ type Invoker interface {
 	GetConnections(ctx context.Context, params GetConnectionsParams) (GetConnectionsRes, error)
 	// GetDirectories invokes getDirectories operation.
 	//
-	// Returns a list of SCIM directories for your organization.
+	// Returns a list of SCIM directories for your organization. The secret token of a
+	// directory is not included; it is returned only when the directory is created and
+	// when its secret is rotated.
 	// <div>
 	// <code>read:scim_directories</code>
 	// </div>.
@@ -833,7 +1116,8 @@ type Invoker interface {
 	GetDirectories(ctx context.Context, params GetDirectoriesParams) (GetDirectoriesRes, error)
 	// GetDirectory invokes getDirectory operation.
 	//
-	// Retrieve SCIM directory details by ID.
+	// Retrieve SCIM directory details by ID. The secret token is not included; it is
+	// returned only when the directory is created and when its secret is rotated.
 	// <div>
 	// <code>read:scim_directories</code>
 	// </div>.
@@ -895,6 +1179,23 @@ type Invoker interface {
 	//
 	// GET /api/v1/event_types
 	GetEventTypes(ctx context.Context) (GetEventTypesRes, error)
+	// GetIdentities invokes getIdentities operation.
+	//
+	// Find identities by their exact value and return the user each one belongs to.
+	// Use this to resolve a user from any of their identities, including email
+	// addresses that are not their primary one. Exactly one of `email`, `phone` or
+	// `username` must be supplied, and the value is matched in full - this endpoint
+	// does not do partial or fuzzy matching.
+	// Email, phone and username identities are unique across the environment and are
+	// always searched. Social and enterprise identities are keyed on the ID the
+	// provider issued rather than on the email address, so they are only searched
+	// when `connection_id` names the connection to look in.
+	// <div>
+	// <code>read:identities</code>
+	// </div>.
+	//
+	// GET /api/v1/identities
+	GetIdentities(ctx context.Context, params GetIdentitiesParams) (GetIdentitiesRes, error)
 	// GetIdentity invokes GetIdentity operation.
 	//
 	// Returns an identity by ID
@@ -977,6 +1278,16 @@ type Invoker interface {
 	//
 	// GET /api/v1/organization/{org_code}/invites
 	GetOrganizationInvites(ctx context.Context, params GetOrganizationInvitesParams) (GetOrganizationInvitesRes, error)
+	// GetOrganizationMFA invokes GetOrganizationMFA operation.
+	//
+	// Get the MFA configuration for an organization, including the enterprise connections exempt from
+	// organization MFA.
+	// <div>
+	// <code>read:organization_mfa</code>
+	// </div>.
+	//
+	// GET /api/v1/organizations/{org_code}/mfa
+	GetOrganizationMFA(ctx context.Context, params GetOrganizationMFAParams) (GetOrganizationMFARes, error)
 	// GetOrganizationPasskey invokes GetOrganizationPasskey operation.
 	//
 	// Retrieve passkey settings for an organization, including whether the organization overrides the
@@ -987,6 +1298,30 @@ type Invoker interface {
 	//
 	// GET /api/v1/organizations/{org_code}/passkey
 	GetOrganizationPasskey(ctx context.Context, params GetOrganizationPasskeyParams) (GetOrganizationPasskeyRes, error)
+	// GetOrganizationPermission invokes GetOrganizationPermission operation.
+	//
+	// Get a permission the organization owns.
+	// <div>
+	// <code>read:organization_roles</code>
+	// </div>.
+	//
+	// GET /api/v1/organizations/{org_code}/permissions/{permission_id}
+	GetOrganizationPermission(ctx context.Context, params GetOrganizationPermissionParams) (GetOrganizationPermissionRes, error)
+	// GetOrganizationPermissions invokes GetOrganizationPermissions operation.
+	//
+	// List the permissions an organization has defined for itself. Business-wide permissions are not
+	// included; use the permissions endpoints for those.
+	// Organization-managed permissions are permissions an organization defines for itself. Only that
+	// organization's own roles can hold them, they appear in tokens through those roles, and they are
+	// available on the Scale plan alongside organization-managed roles (they use the same scopes). If
+	// the business moves off Scale they stay stored but stop appearing in tokens. They are not available
+	// on the Kinde business.
+	// <div>
+	// <code>read:organization_roles</code>
+	// </div>.
+	//
+	// GET /api/v1/organizations/{org_code}/permissions
+	GetOrganizationPermissions(ctx context.Context, params GetOrganizationPermissionsParams) (GetOrganizationPermissionsRes, error)
 	// GetOrganizationPropertyValues invokes GetOrganizationPropertyValues operation.
 	//
 	// Gets properties for an organization by org code.
@@ -996,6 +1331,15 @@ type Invoker interface {
 	//
 	// GET /api/v1/organizations/{org_code}/properties
 	GetOrganizationPropertyValues(ctx context.Context, params GetOrganizationPropertyValuesParams) (GetOrganizationPropertyValuesRes, error)
+	// GetOrganizationRole invokes GetOrganizationRole operation.
+	//
+	// Get a role the organization owns, with its permissions.
+	// <div>
+	// <code>read:organization_roles</code>
+	// </div>.
+	//
+	// GET /api/v1/organizations/{org_code}/roles/{role_id}
+	GetOrganizationRole(ctx context.Context, params GetOrganizationRoleParams) (GetOrganizationRoleRes, error)
 	// GetOrganizationRoleActiveUsersCount invokes GetOrganizationRoleActiveUsersCount operation.
 	//
 	// Get the number of active users that hold a given role within a specific organization.
@@ -1042,6 +1386,20 @@ type Invoker interface {
 	//
 	// GET /api/v1/organizations/{org_code}/roles/{role_id}/users/count
 	GetOrganizationRoleUsersCount(ctx context.Context, params GetOrganizationRoleUsersCountParams) (GetOrganizationRoleUsersCountRes, error)
+	// GetOrganizationRoles invokes GetOrganizationRoles operation.
+	//
+	// List the roles an organization has created for itself. Business-wide roles are not included; use
+	// the roles endpoints for those.
+	// Organization-managed roles are roles an organization owns. They can only be assigned to members of
+	// that organization, they hold only the permissions the business marks as
+	// `is_organization_role_assignable`, and they are available on the Scale plan. If the business moves
+	// off Scale they stay stored but stop appearing in tokens and permission checks.
+	// <div>
+	// <code>read:organization_roles</code>
+	// </div>.
+	//
+	// GET /api/v1/organizations/{org_code}/roles
+	GetOrganizationRoles(ctx context.Context, params GetOrganizationRolesParams) (GetOrganizationRolesRes, error)
 	// GetOrganizationUserPermissions invokes GetOrganizationUserPermissions operation.
 	//
 	// Get permissions for an organization user.
@@ -1129,7 +1487,7 @@ type Invoker interface {
 	//
 	// Get scopes for a role.
 	// <div>
-	// <code>read:role_scopes</code>
+	// <code>read:role_permissions</code>
 	// </div>.
 	//
 	// GET /api/v1/roles/{role_id}/scopes
@@ -1331,6 +1689,9 @@ type Invoker interface {
 	// RemoveOrganizationUser invokes RemoveOrganizationUser operation.
 	//
 	// Remove user from an organization.
+	// Users cannot be removed from organizations that are managed by directory sync
+	// (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be
+	// made in the upstream identity provider.
 	// <div>
 	// <code>delete:organization_users</code>
 	// </div>.
@@ -1386,7 +1747,7 @@ type Invoker interface {
 	//
 	// Replace all redirect callback URLs.
 	// <div>
-	// <code>update:applications_redirect_uris</code>
+	// <code>update:application_redirect_uris</code>
 	// </div>.
 	//
 	// PUT /api/v1/applications/{app_id}/auth_redirect_urls
@@ -1427,6 +1788,22 @@ type Invoker interface {
 	//
 	// DELETE /api/v1/users/{user_id}/mfa
 	ResetUsersMFAAll(ctx context.Context, params ResetUsersMFAAllParams) (ResetUsersMFAAllRes, error)
+	// RevertBillingAgreementCancellation invokes revertBillingAgreementCancellation operation.
+	//
+	// Takes back a scheduled cancellation of a billing agreement. The
+	// agreement stays active and the linked billing-provider
+	// subscription is no longer set to cancel. The same action as Keep
+	// plan in the self-serve portal and on the admin billing page.
+	// Only a cancellation that has not taken effect yet can be reverted.
+	// An agreement that has already expired returns HTTP 400 with
+	// `AGREEMENT_ALREADY_CANCELLED`; one with no scheduled cancellation
+	// returns `AGREEMENT_NOT_SCHEDULED_FOR_CANCELLATION`.
+	// <div>
+	// <code>update:billing_agreements</code>
+	// </div>.
+	//
+	// DELETE /api/v1/billing/agreements/{agreement_id}/cancellation
+	RevertBillingAgreementCancellation(ctx context.Context, params RevertBillingAgreementCancellationParams) (RevertBillingAgreementCancellationRes, error)
 	// RevokeConnectedAppToken invokes RevokeConnectedAppToken operation.
 	//
 	// Revoke the tokens linked to the connected app session.
@@ -1445,6 +1822,16 @@ type Invoker interface {
 	//
 	// PUT /api/v1/api_keys/{key_id}
 	RotateApiKey(ctx context.Context, params RotateApiKeyParams) (RotateApiKeyRes, error)
+	// RotateDirectorySecret invokes rotateDirectorySecret operation.
+	//
+	// Rotate the SCIM directory bearer token. The previous token stops working immediately.
+	// The response includes the new token. Store it securely: the API does not return it again.
+	// <div>
+	// <code>update:scim_directories</code>
+	// </div>.
+	//
+	// POST /api/v1/directories/{directory_id}/rotate_secret
+	RotateDirectorySecret(ctx context.Context, params RotateDirectorySecretParams) (RotateDirectorySecretRes, error)
 	// SearchUsers invokes searchUsers operation.
 	//
 	// Search for users based on the provided query string. Set query to '*' to filter by other
@@ -1460,6 +1847,8 @@ type Invoker interface {
 	// SetUserPassword invokes SetUserPassword operation.
 	//
 	// Set user password.
+	// Passwords cannot be set on a user managed by directory sync (`USER_MANAGED_BY_DIRECTORY_SYNC`);
+	// user and role changes must be made in the upstream identity provider.
 	// <div>
 	// <code>update:user_passwords</code>
 	// </div>.
@@ -1494,6 +1883,31 @@ type Invoker interface {
 	//
 	// PATCH /api/v1/applications/{application_id}
 	UpdateApplication(ctx context.Context, request OptUpdateApplicationReq, params UpdateApplicationParams) (UpdateApplicationRes, error)
+	// UpdateApplicationNativeApp invokes updateApplicationNativeApp operation.
+	//
+	// Changes a registered native app's attestation settings. Fields that are left out
+	// keep their value; at least one must be sent.
+	// <div>
+	// <code>update:application_native_apps</code>
+	// </div>.
+	//
+	// PATCH /api/v1/applications/{application_id}/native_apps/{native_app_id}
+	UpdateApplicationNativeApp(ctx context.Context, request *UpdateApplicationNativeAppReq, params UpdateApplicationNativeAppParams) (UpdateApplicationNativeAppRes, error)
+	// UpdateApplicationNativeSignIn invokes updateApplicationNativeSignIn operation.
+	//
+	// Enables or disables native (browserless) passkey sign-in through the
+	// authorization challenge endpoint, sets which passkeys it accepts, and whether
+	// native passkey sign-ins skip MFA. Only
+	// available for front-end and mobile (public) applications. Omitted fields are
+	// left unchanged.
+	// <div>
+	// <code>update:application_native_apps</code>
+	// </div>
+	// A request that sends `is_passkey_mfa_exempt`, whatever its value, also requires
+	// the `update:mfa` and `update:organization_mfa` scopes.
+	//
+	// PUT /api/v1/applications/{application_id}/native_sign_in
+	UpdateApplicationNativeSignIn(ctx context.Context, request *UpdateApplicationNativeSignInReq, params UpdateApplicationNativeSignInParams) (UpdateApplicationNativeSignInRes, error)
 	// UpdateApplicationTokens invokes updateApplicationTokens operation.
 	//
 	// Configure tokens for an application.
@@ -1541,7 +1955,11 @@ type Invoker interface {
 	UpdateConnection(ctx context.Context, request *UpdateConnectionReq, params UpdateConnectionParams) (UpdateConnectionRes, error)
 	// UpdateDirectory invokes updateDirectory operation.
 	//
-	// Update SCIM directory configuration.
+	// Update SCIM directory configuration. The response does not include the secret token.
+	// Disabling a directory (`is_enabled: false`) also requires the `delete:scim_directories`
+	// scope, because it gives every member the directory did not provision their access
+	// back, as deleting the directory does. Without it the request fails with `403`
+	// and `SCOPE_MISSING`.
 	// <div>
 	// <code>update:scim_directories</code>
 	// </div>.
@@ -1570,6 +1988,14 @@ type Invoker interface {
 	// UpdateFeatureFlag invokes UpdateFeatureFlag operation.
 	//
 	// Update feature flag.
+	// While the flag has overrides in this environment, a change to its type or
+	// override level is refused with `DELETE_NOT_ALLOWED`. Remove the overrides
+	// first.
+	// If no flag has this key, a new flag is created with it, and the response
+	// code is `FEATURE_FLAG_CREATED`. This also needs the
+	// `create:feature_flags` scope, and without it the request is refused with
+	// 403 and the error code `SCOPE_MISSING`. The same limits and key format as
+	// creating a flag apply.
 	// <div>
 	// <code>update:feature_flags</code>
 	// </div>.
@@ -1579,6 +2005,9 @@ type Invoker interface {
 	// UpdateIdentity invokes UpdateIdentity operation.
 	//
 	// Update identity by ID.
+	// Identities cannot be updated on a user managed by directory sync
+	// (`USER_MANAGED_BY_DIRECTORY_SYNC`); user and role changes must be made in the upstream identity
+	// provider.
 	// <div>
 	// <code>update:identities</code>
 	// </div>.
@@ -1616,6 +2045,16 @@ type Invoker interface {
 	//
 	// PUT /api/v1/organizations/{org_code}/passkey
 	UpdateOrganizationPasskey(ctx context.Context, request *UpdateOrganizationPasskeyReq, params UpdateOrganizationPasskeyParams) (UpdateOrganizationPasskeyRes, error)
+	// UpdateOrganizationPermission invokes UpdateOrganizationPermission operation.
+	//
+	// Update a permission the organization owns. Fields you leave out are not changed. The key cannot be
+	// changed after creation.
+	// <div>
+	// <code>update:organization_roles</code>
+	// </div>.
+	//
+	// PATCH /api/v1/organizations/{org_code}/permissions/{permission_id}
+	UpdateOrganizationPermission(ctx context.Context, request OptUpdateOrganizationPermissionReq, params UpdateOrganizationPermissionParams) (UpdateOrganizationPermissionRes, error)
 	// UpdateOrganizationProperties invokes UpdateOrganizationProperties operation.
 	//
 	// Update organization property values.
@@ -1634,6 +2073,16 @@ type Invoker interface {
 	//
 	// PUT /api/v1/organizations/{org_code}/properties/{property_key}
 	UpdateOrganizationProperty(ctx context.Context, params UpdateOrganizationPropertyParams) (UpdateOrganizationPropertyRes, error)
+	// UpdateOrganizationRole invokes UpdateOrganizationRole operation.
+	//
+	// Update a role the organization owns. Fields you leave out are not changed. The key cannot be
+	// changed after creation.
+	// <div>
+	// <code>update:organization_roles</code>
+	// </div>.
+	//
+	// PATCH /api/v1/organizations/{org_code}/roles/{role_id}
+	UpdateOrganizationRole(ctx context.Context, request OptUpdateOrganizationRoleReq, params UpdateOrganizationRoleParams) (UpdateOrganizationRoleRes, error)
 	// UpdateOrganizationSessions invokes UpdateOrganizationSessions operation.
 	//
 	// Update the organization's session configuration.
@@ -1646,6 +2095,15 @@ type Invoker interface {
 	// UpdateOrganizationUsers invokes UpdateOrganizationUsers operation.
 	//
 	// Update users that belong to an organization.
+	// `roles` replaces the user's roles. Every key in it must be a business-wide role key, or the key of
+	// one of this organization's own roles while organization-managed roles are available on the
+	// business's plan. Any other key fails the whole request with `INVALID_ROLES` instead of being
+	// skipped. Below that plan the user's organization-managed role assignments are kept but not issued
+	// in tokens; they cannot be named in `roles` until the plan is upgraded, and replacing `roles` does
+	// not remove them.
+	// Users in organizations managed by directory sync cannot be updated
+	// (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be
+	// made in the upstream identity provider.
 	// <div>
 	// <code>update:organization_users</code>
 	// </div>.
@@ -1714,6 +2172,8 @@ type Invoker interface {
 	// When `given_name` or `family_name` is updated and the user is the
 	// owner of a family billing customer, the change is also propagated to
 	// the corresponding billing customer details.
+	// Users managed by directory sync cannot be updated (`USER_MANAGED_BY_DIRECTORY_SYNC`); user and
+	// role changes must be made in the upstream identity provider.
 	// <div>
 	// <code>update:users</code>
 	// </div>.
@@ -1812,6 +2272,11 @@ func (c *Client) requestURL(ctx context.Context) *url.URL {
 // AddAPIApplicationScope invokes addAPIApplicationScope operation.
 //
 // Add a scope to an API application.
+// To add a scope of the Kinde Management API, the credential you call with must hold
+// that scope itself. Otherwise the request is refused with a 403 and the code
+// `SCOPE_MISSING`. A credential that holds `create:management_api_application_scopes`
+// is exempt and can add any Management API scope, so give that scope only to fully
+// trusted applications. Scopes of your own APIs are not restricted.
 // <div>
 // <code>create:api_application_scopes</code>
 // </div>.
@@ -2955,6 +3420,12 @@ func (c *Client) sendAddOrganizationUserAPIScope(ctx context.Context, params Add
 // AddOrganizationUsers invokes AddOrganizationUsers operation.
 //
 // Add existing users to an organization.
+// Every key in `roles` must be a business-wide role key, or the key of one of this organization's
+// own roles while organization-managed roles are available on the business's plan. Any other key
+// fails the whole request with `INVALID_ROLES` instead of being skipped.
+// Users cannot be added to organizations that are managed by directory sync
+// (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be
+// made in the upstream identity provider.
 // <div>
 // <code>create:organization_users</code>
 // </div>.
@@ -3086,7 +3557,7 @@ func (c *Client) sendAddOrganizationUsers(ctx context.Context, request OptAddOrg
 //
 // Add additional redirect callback URLs.
 // <div>
-// <code>create:applications_redirect_uris</code>
+// <code>create:application_redirect_uris</code>
 // </div>.
 //
 // POST /api/v1/applications/{app_id}/auth_redirect_urls
@@ -3216,7 +3687,7 @@ func (c *Client) sendAddRedirectCallbackURLs(ctx context.Context, request *AddRe
 //
 // Add scope to role.
 // <div>
-// <code>create:role_scopes</code>
+// <code>update:role_permissions</code>
 // </div>.
 //
 // POST /api/v1/roles/{role_id}/scopes
@@ -3345,6 +3816,12 @@ func (c *Client) sendAddRoleScope(ctx context.Context, request *AddRoleScopeReq,
 // CreateApiKey invokes createApiKey operation.
 //
 // Create a new API key.
+// Some scopes of the Kinde Management API cannot be given to an API key, for example
+// the scopes for an application's native apps. A request that includes one of them in
+// `scope_ids` is refused with a 400 and the code `SCOPE_NOT_ALLOWED`, and the message
+// names the scopes. This applies whichever credential you call with, including one
+// that holds the scope itself. Use an M2M application for those scopes. Scopes of
+// your own APIs are not restricted.
 // <div>
 // <code>create:api_keys</code>
 // </div>.
@@ -3564,10 +4041,156 @@ func (c *Client) sendCreateApplication(ctx context.Context, request *CreateAppli
 	return result, nil
 }
 
+// CreateApplicationNativeApp invokes createApplicationNativeApp operation.
+//
+// Registers an Android app (package name and SHA-256 signing-certificate
+// fingerprints) or an iOS app (Team ID and bundle ID) for an application, so it
+// can use passkeys for the domain without a browser.
+// By default an application can register up to 10 native apps, iOS and Android together.
+// Registering more returns `NATIVE_APP_LIMIT_REACHED`.
+// <div>
+// <code>create:application_native_apps</code>
+// </div>
+// A request that sets `attestation_requirement` to `required`, or
+// `allow_app_attest_development` to `true`, also requires the
+// `update:application_native_apps` scope.
+//
+// POST /api/v1/applications/{application_id}/native_apps
+func (c *Client) CreateApplicationNativeApp(ctx context.Context, request *CreateApplicationNativeAppReq, params CreateApplicationNativeAppParams) (CreateApplicationNativeAppRes, error) {
+	res, err := c.sendCreateApplicationNativeApp(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendCreateApplicationNativeApp(ctx context.Context, request *CreateApplicationNativeAppReq, params CreateApplicationNativeAppParams) (res CreateApplicationNativeAppRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createApplicationNativeApp"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/api/v1/applications/{application_id}/native_apps"),
+	}
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, CreateApplicationNativeAppOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/api/v1/applications/"
+	{
+		// Encode "application_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "application_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.ApplicationID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/native_apps"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeCreateApplicationNativeAppRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:KindeBearerAuth"
+			switch err := c.securityKindeBearerAuth(ctx, CreateApplicationNativeAppOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"KindeBearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeCreateApplicationNativeAppResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // CreateBillingAgreement invokes createBillingAgreement operation.
 //
 // Creates a new billing agreement based on the plan code passed, and cancels the customer's existing
-// agreements
+// agreements. Existing agreements are cancelled even if they belong to a different billing group.
+// The new plan must be the same customer type as the customer (organization or user).
+// Changing plan starts a new subscription. One-time purchases stay
+// on the previous agreement and are no longer current. Buying the
+// same item on the new plan is a new purchase. This does not refund
+// what was already paid.
+// `plan_version` selects a published version of `plan_code`. When it
+// is omitted, the latest version is assigned. Posting the customer's
+// current plan_code does not change their version. `plan_version` is
+// required to move them onto a different published version.
 // <div>
 // <code>create:billing_agreements</code>
 // </div>.
@@ -3900,7 +4523,12 @@ func (c *Client) sendCreateConnection(ctx context.Context, request *CreateConnec
 
 // CreateDirectory invokes createDirectory operation.
 //
-// Create a new SCIM directory for user and group synchronization.
+// Create a new SCIM directory for user and group synchronization. The response
+// includes the directory's secret token. Store it securely: the API does not return
+// it again, and a lost token can only be replaced by rotating it.
+// The directory starts disabled unless you send `is_enabled: true`. Your identity
+// provider can sync users and groups into it straight away, but the organization is
+// not managed by directory sync until you enable it with the update endpoint.
 // <div>
 // <code>create:scim_directories</code>
 // </div>.
@@ -4233,7 +4861,40 @@ func (c *Client) sendCreateFeatureFlag(ctx context.Context, request *CreateFeatu
 
 // CreateMeterUsageRecord invokes createMeterUsageRecord operation.
 //
-// Create a new meter usage record
+// Create a new meter usage record against a billing agreement
+// and feature.
+// Metered one-time features can receive usage after the customer
+// has completed their first purchase of that feature.
+// `meter_type_code` chooses how this record updates the running
+// total. The caller is responsible for sending the correct type
+// and value. `meter_usage_timestamp` is stored on the record
+// (and, for plan-metered entitlements, sent to the billing
+// provider). It does not choose a billing cycle, does not
+// insert the record in timestamp order, and does not change
+// the running-total arithmetic.
+// Running-total rules:
+// - `absolute` (default): replaces the running total with
+// `meter_value`.
+// - `delta`: adds `meter_value` to the last calculated running
+// total.
+// Which running total is updated:
+// - Plan-metered entitlements, and one-time features that expire
+// at the end of the current billing cycle: the current
+// billing cycle total. A new cycle starts at 0.
+// - One-time features that never expire: a lifetime total for
+// that agreement and feature. Every accepted record updates
+// it, including records whose `meter_usage_timestamp` is
+// before the first paid purchase. This total does not reset
+// when the billing cycle rolls.
+// The response includes the created record `id` and a grant
+// snapshot (`units_granted`, `current_usage`, and
+// `expiration_policy_code` when the grant is a one-time
+// purchase) so the caller can tell whether usage has exceeded
+// the grant without a follow-up GET. `current_usage` is that
+// grant-relative running total after this record. Grant fields
+// are omitted when there is no current grant. `units_granted`
+// is also omitted when the grant is unlimited; an unlimited
+// one-time grant still returns `expiration_policy_code`.
 // <div>
 // <code>create:meter_usage</code>
 // </div>.
@@ -4593,6 +5254,276 @@ func (c *Client) sendCreateOrganizationInvite(ctx context.Context, request *Crea
 	return result, nil
 }
 
+// CreateOrganizationPermission invokes CreateOrganizationPermission operation.
+//
+// Define a permission that belongs to an organization. An organization can have up to 100
+// permissions of its own.
+// Organization-managed permissions are permissions an organization defines for itself. Only that
+// organization's own roles can hold them, they appear in tokens through those roles, and they are
+// available on the Scale plan alongside organization-managed roles (they use the same scopes). If
+// the business moves off Scale they stay stored but stop appearing in tokens. They are not available
+// on the Kinde business.
+// <div>
+// <code>create:organization_roles</code>
+// </div>.
+//
+// POST /api/v1/organizations/{org_code}/permissions
+func (c *Client) CreateOrganizationPermission(ctx context.Context, request *CreateOrganizationPermissionReq, params CreateOrganizationPermissionParams) (CreateOrganizationPermissionRes, error) {
+	res, err := c.sendCreateOrganizationPermission(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendCreateOrganizationPermission(ctx context.Context, request *CreateOrganizationPermissionReq, params CreateOrganizationPermissionParams) (res CreateOrganizationPermissionRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("CreateOrganizationPermission"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/api/v1/organizations/{org_code}/permissions"),
+	}
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, CreateOrganizationPermissionOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/api/v1/organizations/"
+	{
+		// Encode "org_code" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "org_code",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.OrgCode))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/permissions"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeCreateOrganizationPermissionRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:KindeBearerAuth"
+			switch err := c.securityKindeBearerAuth(ctx, CreateOrganizationPermissionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"KindeBearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeCreateOrganizationPermissionResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// CreateOrganizationRole invokes CreateOrganizationRole operation.
+//
+// Create a role that belongs to an organization. An organization can have up to 100 roles of its own.
+// Organization-managed roles are roles an organization owns. They can only be assigned to members of
+// that organization, they hold only the permissions the business marks as
+// `is_organization_role_assignable`, and they are available on the Scale plan. If the business moves
+// off Scale they stay stored but stop appearing in tokens and permission checks.
+// <div>
+// <code>create:organization_roles</code>
+// </div>.
+//
+// POST /api/v1/organizations/{org_code}/roles
+func (c *Client) CreateOrganizationRole(ctx context.Context, request *CreateOrganizationRoleReq, params CreateOrganizationRoleParams) (CreateOrganizationRoleRes, error) {
+	res, err := c.sendCreateOrganizationRole(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendCreateOrganizationRole(ctx context.Context, request *CreateOrganizationRoleReq, params CreateOrganizationRoleParams) (res CreateOrganizationRoleRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("CreateOrganizationRole"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/api/v1/organizations/{org_code}/roles"),
+	}
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, CreateOrganizationRoleOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/api/v1/organizations/"
+	{
+		// Encode "org_code" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "org_code",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.OrgCode))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/roles"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeCreateOrganizationRoleRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:KindeBearerAuth"
+			switch err := c.securityKindeBearerAuth(ctx, CreateOrganizationRoleOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"KindeBearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeCreateOrganizationRoleResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // CreateOrganizationUserPermission invokes CreateOrganizationUserPermission operation.
 //
 // Add permission to an organization user.
@@ -4745,6 +5676,9 @@ func (c *Client) sendCreateOrganizationUserPermission(ctx context.Context, reque
 // CreateOrganizationUserRole invokes CreateOrganizationUserRole operation.
 //
 // Add role to an organization user.
+// Roles cannot be added to users in organizations managed by directory sync
+// (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be
+// made in the upstream identity provider.
 // <div>
 // <code>create:organization_user_roles</code>
 // </div>.
@@ -5389,6 +6323,10 @@ func (c *Client) sendCreateSubscriber(ctx context.Context, params CreateSubscrib
 // Creates a user record and optionally zero or more identities for the user. An example identity
 // could be the email
 // address of the user.
+// Users cannot be created in an organization managed by directory sync
+// (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be
+// made in the upstream identity provider. If `organization_code` is omitted, this also applies to
+// the default registration organization.
 // <div>
 // <code>create:users</code>
 // </div>.
@@ -5637,6 +6575,11 @@ func (c *Client) sendCreateUserBillingCustomer(ctx context.Context, request *Cre
 // CreateUserIdentity invokes CreateUserIdentity operation.
 //
 // Creates an identity for a user.
+// Identities cannot be added to a user managed by directory sync (`USER_MANAGED_BY_DIRECTORY_SYNC`);
+// user and role changes must be made in the upstream identity provider.
+// Adding an `enterprise` identity pre-provisions the user for that connection and replaces all of
+// their other identities. A user with an enterprise identity cannot be given any other identity
+// (`CANNOT_ADD_ENTERPRISE_USER_IDENTITY`).
 // <div>
 // <code>create:user_identities</code>
 // </div>.
@@ -6005,7 +6948,7 @@ func (c *Client) sendDeleteAPI(ctx context.Context, params DeleteAPIParams) (res
 //
 // Delete an API application scope you previously created.
 // <div>
-// <code>delete:apis_application_scopes</code>
+// <code>delete:api_application_scopes</code>
 // </div>.
 //
 // DELETE /api/v1/apis/{api_id}/applications/{application_id}/scopes/{scope_id}
@@ -6169,7 +7112,7 @@ func (c *Client) sendDeleteAPIApplicationScope(ctx context.Context, params Delet
 //
 // Delete an API scope you previously created.
 // <div>
-// <code>delete:apis_scopes</code>
+// <code>delete:api_scopes</code>
 // </div>.
 //
 // DELETE /api/v1/apis/{api_id}/scopes/{scope_id}
@@ -6562,11 +7505,340 @@ func (c *Client) sendDeleteApplication(ctx context.Context, params DeleteApplica
 	return result, nil
 }
 
+// DeleteApplicationNativeApp invokes deleteApplicationNativeApp operation.
+//
+// Removes a registered native app from an application.
+// <div>
+// <code>delete:application_native_apps</code>
+// </div>.
+//
+// DELETE /api/v1/applications/{application_id}/native_apps/{native_app_id}
+func (c *Client) DeleteApplicationNativeApp(ctx context.Context, params DeleteApplicationNativeAppParams) (DeleteApplicationNativeAppRes, error) {
+	res, err := c.sendDeleteApplicationNativeApp(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendDeleteApplicationNativeApp(ctx context.Context, params DeleteApplicationNativeAppParams) (res DeleteApplicationNativeAppRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("deleteApplicationNativeApp"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.HTTPRouteKey.String("/api/v1/applications/{application_id}/native_apps/{native_app_id}"),
+	}
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, DeleteApplicationNativeAppOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [4]string
+	pathParts[0] = "/api/v1/applications/"
+	{
+		// Encode "application_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "application_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.ApplicationID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/native_apps/"
+	{
+		// Encode "native_app_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "native_app_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.IntToString(params.NativeAppID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:KindeBearerAuth"
+			switch err := c.securityKindeBearerAuth(ctx, DeleteApplicationNativeAppOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"KindeBearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeDeleteApplicationNativeAppResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// DeleteBillingAgreement invokes deleteBillingAgreement operation.
+//
+// Cancels a billing agreement. The same action as Cancel plan in
+// the self-serve portal and on the admin billing page.
+// When the cancellation takes effect is decided by `cancel_at`, or,
+// when it is omitted, by the cancellation timing of the plan version
+// the customer agreed to:
+// - `immediately` expires the agreement in Kinde (sets `expires_on`)
+// and cancels the linked billing-provider subscription when one
+// exists. The response code is `AGREEMENT_DELETED`.
+// - `min_period_end` and `max_period_end` schedule the cancellation
+// for the end of the earliest or the latest billing period of the
+// subscription's charges. The agreement stays active, and the
+// customer keeps their entitlements, until `cancels_on`, which the
+// response returns with code `AGREEMENT_CANCELLATION_SCHEDULED`.
+// The scheduled cancellation can be taken back with
+// `DELETE /api/v1/billing/agreements/{agreement_id}/cancellation`
+// until then. Without a provider subscription the end of the
+// current billing cycle is used; with no known period end, or
+// one that has already passed or is less than 15 minutes away,
+// the agreement is cancelled immediately.
+// A scheduled cancellation is idempotent: a further request for
+// the same agreement without `cancel_at`, or with a deferred value,
+// answers `AGREEMENT_CANCELLATION_SCHEDULED` with the existing
+// `cancels_on` before any other check and runs no workflow.
+// `cancel_at=immediately` on a scheduled agreement ends it now.
+// One-time purchases stay on this agreement. Once it expires they
+// are no longer current and do not appear on GET one-time
+// purchases; for a scheduled cancellation that happens on
+// `cancels_on`. This does not refund what was already paid.
+// Proration on cancellation follows the environment billing
+// settings for both immediate and scheduled cancellations.
+// Invoice-now applies to immediate cancellations only: a scheduled
+// cancellation always receives the final period invoice, usage
+// included, at the effective date. Neither can be overridden on
+// this request.
+// If a live `user:plan_cancellation_request` workflow is attached,
+// it runs first. A deny response returns HTTP 400 with
+// `PLAN_CANCELLATION_BLOCKED_BY_WORKFLOW` and the agreement is not
+// cancelled.
+// <div>
+// <code>delete:billing_agreements</code>
+// </div>.
+//
+// DELETE /api/v1/billing/agreements/{agreement_id}
+func (c *Client) DeleteBillingAgreement(ctx context.Context, params DeleteBillingAgreementParams) (DeleteBillingAgreementRes, error) {
+	res, err := c.sendDeleteBillingAgreement(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendDeleteBillingAgreement(ctx context.Context, params DeleteBillingAgreementParams) (res DeleteBillingAgreementRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("deleteBillingAgreement"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.HTTPRouteKey.String("/api/v1/billing/agreements/{agreement_id}"),
+	}
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, DeleteBillingAgreementOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/api/v1/billing/agreements/"
+	{
+		// Encode "agreement_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "agreement_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.AgreementID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "cancel_at" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "cancel_at",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.CancelAt.Get(); ok {
+				return e.EncodeValue(conv.StringToString(string(val)))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:KindeBearerAuth"
+			switch err := c.securityKindeBearerAuth(ctx, DeleteBillingAgreementOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"KindeBearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeDeleteBillingAgreementResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // DeleteCallbackURLs invokes deleteCallbackURLs operation.
 //
 // Delete callback URLs.
 // <div>
-// <code>delete:applications_redirect_uris</code>
+// <code>delete:application_redirect_uris</code>
 // </div>.
 //
 // DELETE /api/v1/applications/{app_id}/auth_redirect_urls
@@ -7449,6 +8721,9 @@ func (c *Client) sendDeleteFeatureFlag(ctx context.Context, params DeleteFeature
 // DeleteIdentity invokes DeleteIdentity operation.
 //
 // Delete identity by ID.
+// Identities cannot be deleted from a user managed by directory sync
+// (`USER_MANAGED_BY_DIRECTORY_SYNC`); user and role changes must be made in the upstream identity
+// provider.
 // <div>
 // <code>delete:identities</code>
 // </div>.
@@ -7846,6 +9121,8 @@ func (c *Client) sendDeleteLogoutURLs(ctx context.Context, params DeleteLogoutUR
 // DeleteOrganization invokes deleteOrganization operation.
 //
 // Delete an organization.
+// Deletion is refused when a billing customer linked to the organization has agreements. Billing
+// customers with no agreements are removed with the organization.
 // <div>
 // <code>delete:organizations</code>
 // </div>.
@@ -8659,6 +9936,298 @@ func (c *Client) sendDeleteOrganizationLogo(ctx context.Context, params DeleteOr
 	return result, nil
 }
 
+// DeleteOrganizationPermission invokes DeleteOrganizationPermission operation.
+//
+// Delete a permission the organization owns. The organization's roles that hold it lose it. This
+// works on any plan.
+// <div>
+// <code>delete:organization_roles</code>
+// </div>.
+//
+// DELETE /api/v1/organizations/{org_code}/permissions/{permission_id}
+func (c *Client) DeleteOrganizationPermission(ctx context.Context, params DeleteOrganizationPermissionParams) (DeleteOrganizationPermissionRes, error) {
+	res, err := c.sendDeleteOrganizationPermission(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendDeleteOrganizationPermission(ctx context.Context, params DeleteOrganizationPermissionParams) (res DeleteOrganizationPermissionRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("DeleteOrganizationPermission"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.HTTPRouteKey.String("/api/v1/organizations/{org_code}/permissions/{permission_id}"),
+	}
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, DeleteOrganizationPermissionOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [4]string
+	pathParts[0] = "/api/v1/organizations/"
+	{
+		// Encode "org_code" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "org_code",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.OrgCode))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/permissions/"
+	{
+		// Encode "permission_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "permission_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.PermissionID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:KindeBearerAuth"
+			switch err := c.securityKindeBearerAuth(ctx, DeleteOrganizationPermissionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"KindeBearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeDeleteOrganizationPermissionResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// DeleteOrganizationRole invokes DeleteOrganizationRole operation.
+//
+// Delete a role the organization owns. Members who hold it lose it. This works on any plan, so roles
+// made while on Scale can be cleaned up after a downgrade.
+// <div>
+// <code>delete:organization_roles</code>
+// </div>.
+//
+// DELETE /api/v1/organizations/{org_code}/roles/{role_id}
+func (c *Client) DeleteOrganizationRole(ctx context.Context, params DeleteOrganizationRoleParams) (DeleteOrganizationRoleRes, error) {
+	res, err := c.sendDeleteOrganizationRole(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendDeleteOrganizationRole(ctx context.Context, params DeleteOrganizationRoleParams) (res DeleteOrganizationRoleRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("DeleteOrganizationRole"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.HTTPRouteKey.String("/api/v1/organizations/{org_code}/roles/{role_id}"),
+	}
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, DeleteOrganizationRoleOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [4]string
+	pathParts[0] = "/api/v1/organizations/"
+	{
+		// Encode "org_code" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "org_code",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.OrgCode))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/roles/"
+	{
+		// Encode "role_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "role_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.RoleID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:KindeBearerAuth"
+			switch err := c.securityKindeBearerAuth(ctx, DeleteOrganizationRoleOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"KindeBearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeDeleteOrganizationRoleResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // DeleteOrganizationUserAPIScope invokes deleteOrganizationUserAPIScope operation.
 //
 // Delete a scope from an organization user api you previously created.
@@ -9009,6 +10578,9 @@ func (c *Client) sendDeleteOrganizationUserPermission(ctx context.Context, param
 // DeleteOrganizationUserRole invokes DeleteOrganizationUserRole operation.
 //
 // Delete role for an organization user.
+// Roles cannot be removed from users in organizations managed by directory sync
+// (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be
+// made in the upstream identity provider.
 // <div>
 // <code>delete:organization_user_roles</code>
 // </div>.
@@ -9552,7 +11124,7 @@ func (c *Client) sendDeleteRole(ctx context.Context, params DeleteRoleParams) (r
 //
 // Delete scope from role.
 // <div>
-// <code>delete:role_scopes</code>
+// <code>delete:role_permissions</code>
 // </div>.
 //
 // DELETE /api/v1/roles/{role_id}/scopes/{scope_id}
@@ -9696,6 +11268,8 @@ func (c *Client) sendDeleteRoleScope(ctx context.Context, params DeleteRoleScope
 // DeleteUser invokes deleteUser operation.
 //
 // Delete a user record.
+// Users managed by directory sync cannot be deleted (`USER_MANAGED_BY_DIRECTORY_SYNC`); user and
+// role changes must be made in the upstream identity provider.
 // <div>
 // <code>delete:users</code>
 // </div>.
@@ -10505,6 +12079,153 @@ func (c *Client) sendGetAPI(ctx context.Context, params GetAPIParams) (res GetAP
 	return result, nil
 }
 
+// GetAPIApplicationScopes invokes getAPIApplicationScopes operation.
+//
+// Retrieve the scopes of an API that an application has been granted. The application must be
+// authorized to use the API.
+// <div>
+// <code>read:api_application_scopes</code>
+// </div>.
+//
+// GET /api/v1/apis/{api_id}/applications/{application_id}/scopes
+func (c *Client) GetAPIApplicationScopes(ctx context.Context, params GetAPIApplicationScopesParams) (GetAPIApplicationScopesRes, error) {
+	res, err := c.sendGetAPIApplicationScopes(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetAPIApplicationScopes(ctx context.Context, params GetAPIApplicationScopesParams) (res GetAPIApplicationScopesRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getAPIApplicationScopes"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/api/v1/apis/{api_id}/applications/{application_id}/scopes"),
+	}
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetAPIApplicationScopesOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [5]string
+	pathParts[0] = "/api/v1/apis/"
+	{
+		// Encode "api_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "api_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.APIID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/applications/"
+	{
+		// Encode "application_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "application_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.ApplicationID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	pathParts[4] = "/scopes"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:KindeBearerAuth"
+			switch err := c.securityKindeBearerAuth(ctx, GetAPIApplicationScopesOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"KindeBearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetAPIApplicationScopesResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // GetAPIScope invokes getAPIScope operation.
 //
 // Retrieve API scope by API ID.
@@ -11249,6 +12970,11 @@ func (c *Client) sendGetApiKeys(ctx context.Context, params GetApiKeysParams) (r
 // GetApplication invokes getApplication operation.
 //
 // Gets an application given the application's ID.
+// The application's `client_secret` is included only when the credential you call
+// with also holds `read:application_secrets`. Otherwise the field is left out and
+// the rest of the application is returned as usual. For an M2M application, the
+// scope counts when the application has been given it, even if its token does not
+// list it.
 // <div>
 // <code>read:applications</code>
 // </div>.
@@ -11676,6 +13402,136 @@ func (c *Client) sendGetApplicationConnections(ctx context.Context, params GetAp
 
 	stage = "DecodeResponse"
 	result, err := decodeGetApplicationConnectionsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetApplicationNativeApps invokes getApplicationNativeApps operation.
+//
+// Returns the iOS and Android apps registered for an application, and whether
+// native (browserless) passkey sign-in is enabled for it. Registered Android apps
+// are listed in the domain's `/.well-known/assetlinks.json` and iOS apps in its
+// `/.well-known/apple-app-site-association`.
+// <div>
+// <code>read:application_native_apps</code>
+// </div>.
+//
+// GET /api/v1/applications/{application_id}/native_apps
+func (c *Client) GetApplicationNativeApps(ctx context.Context, params GetApplicationNativeAppsParams) (GetApplicationNativeAppsRes, error) {
+	res, err := c.sendGetApplicationNativeApps(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetApplicationNativeApps(ctx context.Context, params GetApplicationNativeAppsParams) (res GetApplicationNativeAppsRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getApplicationNativeApps"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/api/v1/applications/{application_id}/native_apps"),
+	}
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetApplicationNativeAppsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/api/v1/applications/"
+	{
+		// Encode "application_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "application_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.ApplicationID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/native_apps"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:KindeBearerAuth"
+			switch err := c.securityKindeBearerAuth(ctx, GetApplicationNativeAppsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"KindeBearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetApplicationNativeAppsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -12371,6 +14227,456 @@ func (c *Client) sendGetBillingEntitlements(ctx context.Context, params GetBilli
 
 	stage = "DecodeResponse"
 	result, err := decodeGetBillingEntitlementsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetBillingMeterUsage invokes getBillingMeterUsage operation.
+//
+// Returns meter usage records for one billing agreement and feature.
+// By default only records in the customer's current billing cycle
+// are returned. Pass `all_cycles=true` to page every record for
+// that meter.
+// The response includes the same grant snapshot as POST
+// (`units_granted`, `current_usage`, and
+// `expiration_policy_code` when the grant is a one-time
+// purchase). `current_usage` is the grant-relative running
+// total after every accepted record — not the page sum. For
+// never-expires one-time features that is the lifetime total
+// (ingest-order absolute/delta). For cycle-end one-time
+// features and plan-metered entitlements that is the current
+// billing cycle total. Grant fields are omitted when there is
+// no current grant. `units_granted` is also omitted when the
+// grant is unlimited; an unlimited one-time grant still
+// returns `expiration_policy_code`. `customer_agreement_id`
+// and `feature_code` are on the response, not repeated on each
+// record.
+// <div>
+// <code>read:meter_usage</code>
+// </div>.
+//
+// GET /api/v1/billing/meter_usage
+func (c *Client) GetBillingMeterUsage(ctx context.Context, params GetBillingMeterUsageParams) (GetBillingMeterUsageRes, error) {
+	res, err := c.sendGetBillingMeterUsage(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetBillingMeterUsage(ctx context.Context, params GetBillingMeterUsageParams) (res GetBillingMeterUsageRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getBillingMeterUsage"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/api/v1/billing/meter_usage"),
+	}
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetBillingMeterUsageOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/api/v1/billing/meter_usage"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "page_size" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page_size",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.PageSize.Get(); ok {
+				return e.EncodeValue(conv.IntToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "starting_after" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "starting_after",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.StartingAfter.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "ending_before" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "ending_before",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.EndingBefore.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "customer_agreement_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "customer_agreement_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			return e.EncodeValue(conv.StringToString(params.CustomerAgreementID))
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "feature_code" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "feature_code",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			return e.EncodeValue(conv.StringToString(params.FeatureCode))
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "all_cycles" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "all_cycles",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.AllCycles.Get(); ok {
+				return e.EncodeValue(conv.BoolToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:KindeBearerAuth"
+			switch err := c.securityKindeBearerAuth(ctx, GetBillingMeterUsageOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"KindeBearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetBillingMeterUsageResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetBillingOneTimePurchases invokes getBillingOneTimePurchases operation.
+//
+// Returns the current one-time purchases a billing customer has. A
+// purchase is current when it is paid, belongs to an active
+// agreement, and has not expired (`expires_on` is null or in the
+// future). Pending, failed, void, and expired purchases are omitted.
+// Changing plan (`POST /api/v1/billing/agreements`) or cancelling
+// the agreement (`DELETE /api/v1/billing/agreements/{agreement_id}`)
+// leaves those purchases on the previous agreement. They are no
+// longer current, so they do not appear in this list.
+// Each item is one purchase row. Repeat buys of the same feature are
+// separate items. Pass `feature_totals=true` for per-feature
+// aggregates across all current purchases matching the filters,
+// not just the current page. Metered totals include
+// `current_billing_cycle_usage` (this billing period) and
+// `usage_since_first_purchased` (the ingest-order lifetime
+// total for that agreement and feature).
+// <div>
+// <code>read:billing_one_time_purchases</code>
+// </div>.
+//
+// GET /api/v1/billing/one_time_purchases
+func (c *Client) GetBillingOneTimePurchases(ctx context.Context, params GetBillingOneTimePurchasesParams) (GetBillingOneTimePurchasesRes, error) {
+	res, err := c.sendGetBillingOneTimePurchases(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetBillingOneTimePurchases(ctx context.Context, params GetBillingOneTimePurchasesParams) (res GetBillingOneTimePurchasesRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getBillingOneTimePurchases"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/api/v1/billing/one_time_purchases"),
+	}
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetBillingOneTimePurchasesOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/api/v1/billing/one_time_purchases"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "page_size" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page_size",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.PageSize.Get(); ok {
+				return e.EncodeValue(conv.IntToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "starting_after" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "starting_after",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.StartingAfter.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "ending_before" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "ending_before",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.EndingBefore.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "customer_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "customer_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			return e.EncodeValue(conv.StringToString(params.CustomerID))
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "feature_code" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "feature_code",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.FeatureCode.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "feature_totals" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "feature_totals",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.FeatureTotals.Get(); ok {
+				return e.EncodeValue(conv.BoolToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:KindeBearerAuth"
+			switch err := c.securityKindeBearerAuth(ctx, GetBillingOneTimePurchasesOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"KindeBearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetBillingOneTimePurchasesResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -13405,7 +15711,9 @@ func (c *Client) sendGetConnections(ctx context.Context, params GetConnectionsPa
 
 // GetDirectories invokes getDirectories operation.
 //
-// Returns a list of SCIM directories for your organization.
+// Returns a list of SCIM directories for your organization. The secret token of a
+// directory is not included; it is returned only when the directory is created and
+// when its secret is rotated.
 // <div>
 // <code>read:scim_directories</code>
 // </div>.
@@ -13568,7 +15876,8 @@ func (c *Client) sendGetDirectories(ctx context.Context, params GetDirectoriesPa
 
 // GetDirectory invokes getDirectory operation.
 //
-// Retrieve SCIM directory details by ID.
+// Retrieve SCIM directory details by ID. The secret token is not included; it is
+// returned only when the directory is created and when its secret is rotated.
 // <div>
 // <code>read:scim_directories</code>
 // </div>.
@@ -14370,6 +16679,194 @@ func (c *Client) sendGetEventTypes(ctx context.Context) (res GetEventTypesRes, e
 
 	stage = "DecodeResponse"
 	result, err := decodeGetEventTypesResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetIdentities invokes getIdentities operation.
+//
+// Find identities by their exact value and return the user each one belongs to.
+// Use this to resolve a user from any of their identities, including email
+// addresses that are not their primary one. Exactly one of `email`, `phone` or
+// `username` must be supplied, and the value is matched in full - this endpoint
+// does not do partial or fuzzy matching.
+// Email, phone and username identities are unique across the environment and are
+// always searched. Social and enterprise identities are keyed on the ID the
+// provider issued rather than on the email address, so they are only searched
+// when `connection_id` names the connection to look in.
+// <div>
+// <code>read:identities</code>
+// </div>.
+//
+// GET /api/v1/identities
+func (c *Client) GetIdentities(ctx context.Context, params GetIdentitiesParams) (GetIdentitiesRes, error) {
+	res, err := c.sendGetIdentities(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetIdentities(ctx context.Context, params GetIdentitiesParams) (res GetIdentitiesRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getIdentities"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/api/v1/identities"),
+	}
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetIdentitiesOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/api/v1/identities"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "email" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "email",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Email.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "phone" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "phone",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Phone.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "username" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "username",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Username.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "connection_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "connection_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ConnectionID.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:KindeBearerAuth"
+			switch err := c.securityKindeBearerAuth(ctx, GetIdentitiesOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"KindeBearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetIdentitiesResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -15643,6 +18140,134 @@ func (c *Client) sendGetOrganizationInvites(ctx context.Context, params GetOrgan
 	return result, nil
 }
 
+// GetOrganizationMFA invokes GetOrganizationMFA operation.
+//
+// Get the MFA configuration for an organization, including the enterprise connections exempt from
+// organization MFA.
+// <div>
+// <code>read:organization_mfa</code>
+// </div>.
+//
+// GET /api/v1/organizations/{org_code}/mfa
+func (c *Client) GetOrganizationMFA(ctx context.Context, params GetOrganizationMFAParams) (GetOrganizationMFARes, error) {
+	res, err := c.sendGetOrganizationMFA(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetOrganizationMFA(ctx context.Context, params GetOrganizationMFAParams) (res GetOrganizationMFARes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("GetOrganizationMFA"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/api/v1/organizations/{org_code}/mfa"),
+	}
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetOrganizationMFAOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/api/v1/organizations/"
+	{
+		// Encode "org_code" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "org_code",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.OrgCode))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/mfa"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:KindeBearerAuth"
+			switch err := c.securityKindeBearerAuth(ctx, GetOrganizationMFAOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"KindeBearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetOrganizationMFAResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // GetOrganizationPasskey invokes GetOrganizationPasskey operation.
 //
 // Retrieve passkey settings for an organization, including whether the organization overrides the
@@ -15771,6 +18396,339 @@ func (c *Client) sendGetOrganizationPasskey(ctx context.Context, params GetOrgan
 	return result, nil
 }
 
+// GetOrganizationPermission invokes GetOrganizationPermission operation.
+//
+// Get a permission the organization owns.
+// <div>
+// <code>read:organization_roles</code>
+// </div>.
+//
+// GET /api/v1/organizations/{org_code}/permissions/{permission_id}
+func (c *Client) GetOrganizationPermission(ctx context.Context, params GetOrganizationPermissionParams) (GetOrganizationPermissionRes, error) {
+	res, err := c.sendGetOrganizationPermission(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetOrganizationPermission(ctx context.Context, params GetOrganizationPermissionParams) (res GetOrganizationPermissionRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("GetOrganizationPermission"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/api/v1/organizations/{org_code}/permissions/{permission_id}"),
+	}
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetOrganizationPermissionOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [4]string
+	pathParts[0] = "/api/v1/organizations/"
+	{
+		// Encode "org_code" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "org_code",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.OrgCode))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/permissions/"
+	{
+		// Encode "permission_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "permission_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.PermissionID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:KindeBearerAuth"
+			switch err := c.securityKindeBearerAuth(ctx, GetOrganizationPermissionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"KindeBearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetOrganizationPermissionResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetOrganizationPermissions invokes GetOrganizationPermissions operation.
+//
+// List the permissions an organization has defined for itself. Business-wide permissions are not
+// included; use the permissions endpoints for those.
+// Organization-managed permissions are permissions an organization defines for itself. Only that
+// organization's own roles can hold them, they appear in tokens through those roles, and they are
+// available on the Scale plan alongside organization-managed roles (they use the same scopes). If
+// the business moves off Scale they stay stored but stop appearing in tokens. They are not available
+// on the Kinde business.
+// <div>
+// <code>read:organization_roles</code>
+// </div>.
+//
+// GET /api/v1/organizations/{org_code}/permissions
+func (c *Client) GetOrganizationPermissions(ctx context.Context, params GetOrganizationPermissionsParams) (GetOrganizationPermissionsRes, error) {
+	res, err := c.sendGetOrganizationPermissions(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetOrganizationPermissions(ctx context.Context, params GetOrganizationPermissionsParams) (res GetOrganizationPermissionsRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("GetOrganizationPermissions"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/api/v1/organizations/{org_code}/permissions"),
+	}
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetOrganizationPermissionsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/api/v1/organizations/"
+	{
+		// Encode "org_code" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "org_code",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.OrgCode))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/permissions"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "sort" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "sort",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Sort.Get(); ok {
+				return e.EncodeValue(conv.StringToString(string(val)))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "page_size" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page_size",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.PageSize.Get(); ok {
+				return e.EncodeValue(conv.IntToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "next_token" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "next_token",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.NextToken.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:KindeBearerAuth"
+			switch err := c.securityKindeBearerAuth(ctx, GetOrganizationPermissionsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"KindeBearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetOrganizationPermissionsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // GetOrganizationPropertyValues invokes GetOrganizationPropertyValues operation.
 //
 // Gets properties for an organization by org code.
@@ -15891,6 +18849,151 @@ func (c *Client) sendGetOrganizationPropertyValues(ctx context.Context, params G
 
 	stage = "DecodeResponse"
 	result, err := decodeGetOrganizationPropertyValuesResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetOrganizationRole invokes GetOrganizationRole operation.
+//
+// Get a role the organization owns, with its permissions.
+// <div>
+// <code>read:organization_roles</code>
+// </div>.
+//
+// GET /api/v1/organizations/{org_code}/roles/{role_id}
+func (c *Client) GetOrganizationRole(ctx context.Context, params GetOrganizationRoleParams) (GetOrganizationRoleRes, error) {
+	res, err := c.sendGetOrganizationRole(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetOrganizationRole(ctx context.Context, params GetOrganizationRoleParams) (res GetOrganizationRoleRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("GetOrganizationRole"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/api/v1/organizations/{org_code}/roles/{role_id}"),
+	}
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetOrganizationRoleOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [4]string
+	pathParts[0] = "/api/v1/organizations/"
+	{
+		// Encode "org_code" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "org_code",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.OrgCode))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/roles/"
+	{
+		// Encode "role_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "role_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.RoleID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:KindeBearerAuth"
+			switch err := c.securityKindeBearerAuth(ctx, GetOrganizationRoleOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"KindeBearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetOrganizationRoleResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -16418,6 +19521,193 @@ func (c *Client) sendGetOrganizationRoleUsersCount(ctx context.Context, params G
 
 	stage = "DecodeResponse"
 	result, err := decodeGetOrganizationRoleUsersCountResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetOrganizationRoles invokes GetOrganizationRoles operation.
+//
+// List the roles an organization has created for itself. Business-wide roles are not included; use
+// the roles endpoints for those.
+// Organization-managed roles are roles an organization owns. They can only be assigned to members of
+// that organization, they hold only the permissions the business marks as
+// `is_organization_role_assignable`, and they are available on the Scale plan. If the business moves
+// off Scale they stay stored but stop appearing in tokens and permission checks.
+// <div>
+// <code>read:organization_roles</code>
+// </div>.
+//
+// GET /api/v1/organizations/{org_code}/roles
+func (c *Client) GetOrganizationRoles(ctx context.Context, params GetOrganizationRolesParams) (GetOrganizationRolesRes, error) {
+	res, err := c.sendGetOrganizationRoles(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetOrganizationRoles(ctx context.Context, params GetOrganizationRolesParams) (res GetOrganizationRolesRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("GetOrganizationRoles"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/api/v1/organizations/{org_code}/roles"),
+	}
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetOrganizationRolesOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/api/v1/organizations/"
+	{
+		// Encode "org_code" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "org_code",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.OrgCode))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/roles"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "sort" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "sort",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Sort.Get(); ok {
+				return e.EncodeValue(conv.StringToString(string(val)))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "page_size" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page_size",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.PageSize.Get(); ok {
+				return e.EncodeValue(conv.IntToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "next_token" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "next_token",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.NextToken.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:KindeBearerAuth"
+			switch err := c.securityKindeBearerAuth(ctx, GetOrganizationRolesOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"KindeBearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetOrganizationRolesResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -17882,7 +21172,7 @@ func (c *Client) sendGetRolePermissions(ctx context.Context, params GetRolePermi
 //
 // Get scopes for a role.
 // <div>
-// <code>read:role_scopes</code>
+// <code>read:role_permissions</code>
 // </div>.
 //
 // GET /api/v1/roles/{role_id}/scopes
@@ -20951,6 +24241,9 @@ func (c *Client) sendRemoveOrgConnection(ctx context.Context, params RemoveOrgCo
 // RemoveOrganizationUser invokes RemoveOrganizationUser operation.
 //
 // Remove user from an organization.
+// Users cannot be removed from organizations that are managed by directory sync
+// (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be
+// made in the upstream identity provider.
 // <div>
 // <code>delete:organization_users</code>
 // </div>.
@@ -21742,7 +25035,7 @@ func (c *Client) sendReplaceOrganizationMFA(ctx context.Context, request *Replac
 //
 // Replace all redirect callback URLs.
 // <div>
-// <code>update:applications_redirect_uris</code>
+// <code>update:application_redirect_uris</code>
 // </div>.
 //
 // PUT /api/v1/applications/{app_id}/auth_redirect_urls
@@ -22450,6 +25743,140 @@ func (c *Client) sendResetUsersMFAAll(ctx context.Context, params ResetUsersMFAA
 	return result, nil
 }
 
+// RevertBillingAgreementCancellation invokes revertBillingAgreementCancellation operation.
+//
+// Takes back a scheduled cancellation of a billing agreement. The
+// agreement stays active and the linked billing-provider
+// subscription is no longer set to cancel. The same action as Keep
+// plan in the self-serve portal and on the admin billing page.
+// Only a cancellation that has not taken effect yet can be reverted.
+// An agreement that has already expired returns HTTP 400 with
+// `AGREEMENT_ALREADY_CANCELLED`; one with no scheduled cancellation
+// returns `AGREEMENT_NOT_SCHEDULED_FOR_CANCELLATION`.
+// <div>
+// <code>update:billing_agreements</code>
+// </div>.
+//
+// DELETE /api/v1/billing/agreements/{agreement_id}/cancellation
+func (c *Client) RevertBillingAgreementCancellation(ctx context.Context, params RevertBillingAgreementCancellationParams) (RevertBillingAgreementCancellationRes, error) {
+	res, err := c.sendRevertBillingAgreementCancellation(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendRevertBillingAgreementCancellation(ctx context.Context, params RevertBillingAgreementCancellationParams) (res RevertBillingAgreementCancellationRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("revertBillingAgreementCancellation"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.HTTPRouteKey.String("/api/v1/billing/agreements/{agreement_id}/cancellation"),
+	}
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, RevertBillingAgreementCancellationOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/api/v1/billing/agreements/"
+	{
+		// Encode "agreement_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "agreement_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.AgreementID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/cancellation"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:KindeBearerAuth"
+			switch err := c.securityKindeBearerAuth(ctx, RevertBillingAgreementCancellationOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"KindeBearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeRevertBillingAgreementCancellationResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // RevokeConnectedAppToken invokes RevokeConnectedAppToken operation.
 //
 // Revoke the tokens linked to the connected app session.
@@ -22702,6 +26129,134 @@ func (c *Client) sendRotateApiKey(ctx context.Context, params RotateApiKeyParams
 	return result, nil
 }
 
+// RotateDirectorySecret invokes rotateDirectorySecret operation.
+//
+// Rotate the SCIM directory bearer token. The previous token stops working immediately.
+// The response includes the new token. Store it securely: the API does not return it again.
+// <div>
+// <code>update:scim_directories</code>
+// </div>.
+//
+// POST /api/v1/directories/{directory_id}/rotate_secret
+func (c *Client) RotateDirectorySecret(ctx context.Context, params RotateDirectorySecretParams) (RotateDirectorySecretRes, error) {
+	res, err := c.sendRotateDirectorySecret(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendRotateDirectorySecret(ctx context.Context, params RotateDirectorySecretParams) (res RotateDirectorySecretRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("rotateDirectorySecret"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/api/v1/directories/{directory_id}/rotate_secret"),
+	}
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, RotateDirectorySecretOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/api/v1/directories/"
+	{
+		// Encode "directory_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "directory_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.DirectoryID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/rotate_secret"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:KindeBearerAuth"
+			switch err := c.securityKindeBearerAuth(ctx, RotateDirectorySecretOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"KindeBearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeRotateDirectorySecretResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // SearchUsers invokes searchUsers operation.
 //
 // Search for users based on the provided query string. Set query to '*' to filter by other
@@ -22939,6 +26494,8 @@ func (c *Client) sendSearchUsers(ctx context.Context, params SearchUsersParams) 
 // SetUserPassword invokes SetUserPassword operation.
 //
 // Set user password.
+// Passwords cannot be set on a user managed by directory sync (`USER_MANAGED_BY_DIRECTORY_SYNC`);
+// user and role changes must be made in the upstream identity provider.
 // <div>
 // <code>update:user_passwords</code>
 // </div>.
@@ -23467,6 +27024,291 @@ func (c *Client) sendUpdateApplication(ctx context.Context, request OptUpdateApp
 
 	stage = "DecodeResponse"
 	result, err := decodeUpdateApplicationResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// UpdateApplicationNativeApp invokes updateApplicationNativeApp operation.
+//
+// Changes a registered native app's attestation settings. Fields that are left out
+// keep their value; at least one must be sent.
+// <div>
+// <code>update:application_native_apps</code>
+// </div>.
+//
+// PATCH /api/v1/applications/{application_id}/native_apps/{native_app_id}
+func (c *Client) UpdateApplicationNativeApp(ctx context.Context, request *UpdateApplicationNativeAppReq, params UpdateApplicationNativeAppParams) (UpdateApplicationNativeAppRes, error) {
+	res, err := c.sendUpdateApplicationNativeApp(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendUpdateApplicationNativeApp(ctx context.Context, request *UpdateApplicationNativeAppReq, params UpdateApplicationNativeAppParams) (res UpdateApplicationNativeAppRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("updateApplicationNativeApp"),
+		semconv.HTTPRequestMethodKey.String("PATCH"),
+		semconv.HTTPRouteKey.String("/api/v1/applications/{application_id}/native_apps/{native_app_id}"),
+	}
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, UpdateApplicationNativeAppOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [4]string
+	pathParts[0] = "/api/v1/applications/"
+	{
+		// Encode "application_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "application_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.ApplicationID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/native_apps/"
+	{
+		// Encode "native_app_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "native_app_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.IntToString(params.NativeAppID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PATCH", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeUpdateApplicationNativeAppRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:KindeBearerAuth"
+			switch err := c.securityKindeBearerAuth(ctx, UpdateApplicationNativeAppOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"KindeBearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeUpdateApplicationNativeAppResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// UpdateApplicationNativeSignIn invokes updateApplicationNativeSignIn operation.
+//
+// Enables or disables native (browserless) passkey sign-in through the
+// authorization challenge endpoint, sets which passkeys it accepts, and whether
+// native passkey sign-ins skip MFA. Only
+// available for front-end and mobile (public) applications. Omitted fields are
+// left unchanged.
+// <div>
+// <code>update:application_native_apps</code>
+// </div>
+// A request that sends `is_passkey_mfa_exempt`, whatever its value, also requires
+// the `update:mfa` and `update:organization_mfa` scopes.
+//
+// PUT /api/v1/applications/{application_id}/native_sign_in
+func (c *Client) UpdateApplicationNativeSignIn(ctx context.Context, request *UpdateApplicationNativeSignInReq, params UpdateApplicationNativeSignInParams) (UpdateApplicationNativeSignInRes, error) {
+	res, err := c.sendUpdateApplicationNativeSignIn(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendUpdateApplicationNativeSignIn(ctx context.Context, request *UpdateApplicationNativeSignInReq, params UpdateApplicationNativeSignInParams) (res UpdateApplicationNativeSignInRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("updateApplicationNativeSignIn"),
+		semconv.HTTPRequestMethodKey.String("PUT"),
+		semconv.HTTPRouteKey.String("/api/v1/applications/{application_id}/native_sign_in"),
+	}
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, UpdateApplicationNativeSignInOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/api/v1/applications/"
+	{
+		// Encode "application_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "application_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.ApplicationID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/native_sign_in"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PUT", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeUpdateApplicationNativeSignInRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:KindeBearerAuth"
+			switch err := c.securityKindeBearerAuth(ctx, UpdateApplicationNativeSignInOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"KindeBearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeUpdateApplicationNativeSignInResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -24123,7 +27965,11 @@ func (c *Client) sendUpdateConnection(ctx context.Context, request *UpdateConnec
 
 // UpdateDirectory invokes updateDirectory operation.
 //
-// Update SCIM directory configuration.
+// Update SCIM directory configuration. The response does not include the secret token.
+// Disabling a directory (`is_enabled: false`) also requires the `delete:scim_directories`
+// scope, because it gives every member the directory did not provision their access
+// back, as deleting the directory does. Without it the request fails with `403`
+// and `SCOPE_MISSING`.
 // <div>
 // <code>update:scim_directories</code>
 // </div>.
@@ -24512,6 +28358,14 @@ func (c *Client) sendUpdateEnvironmentVariable(ctx context.Context, request *Upd
 // UpdateFeatureFlag invokes UpdateFeatureFlag operation.
 //
 // Update feature flag.
+// While the flag has overrides in this environment, a change to its type or
+// override level is refused with `DELETE_NOT_ALLOWED`. Remove the overrides
+// first.
+// If no flag has this key, a new flag is created with it, and the response
+// code is `FEATURE_FLAG_CREATED`. This also needs the
+// `create:feature_flags` scope, and without it the request is refused with
+// 403 and the error code `SCOPE_MISSING`. The same limits and key format as
+// creating a flag apply.
 // <div>
 // <code>update:feature_flags</code>
 // </div>.
@@ -24712,6 +28566,9 @@ func (c *Client) sendUpdateFeatureFlag(ctx context.Context, params UpdateFeature
 // UpdateIdentity invokes UpdateIdentity operation.
 //
 // Update identity by ID.
+// Identities cannot be updated on a user managed by directory sync
+// (`USER_MANAGED_BY_DIRECTORY_SYNC`); user and role changes must be made in the upstream identity
+// provider.
 // <div>
 // <code>update:identities</code>
 // </div>.
@@ -25285,6 +29142,155 @@ func (c *Client) sendUpdateOrganizationPasskey(ctx context.Context, request *Upd
 	return result, nil
 }
 
+// UpdateOrganizationPermission invokes UpdateOrganizationPermission operation.
+//
+// Update a permission the organization owns. Fields you leave out are not changed. The key cannot be
+// changed after creation.
+// <div>
+// <code>update:organization_roles</code>
+// </div>.
+//
+// PATCH /api/v1/organizations/{org_code}/permissions/{permission_id}
+func (c *Client) UpdateOrganizationPermission(ctx context.Context, request OptUpdateOrganizationPermissionReq, params UpdateOrganizationPermissionParams) (UpdateOrganizationPermissionRes, error) {
+	res, err := c.sendUpdateOrganizationPermission(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendUpdateOrganizationPermission(ctx context.Context, request OptUpdateOrganizationPermissionReq, params UpdateOrganizationPermissionParams) (res UpdateOrganizationPermissionRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("UpdateOrganizationPermission"),
+		semconv.HTTPRequestMethodKey.String("PATCH"),
+		semconv.HTTPRouteKey.String("/api/v1/organizations/{org_code}/permissions/{permission_id}"),
+	}
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, UpdateOrganizationPermissionOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [4]string
+	pathParts[0] = "/api/v1/organizations/"
+	{
+		// Encode "org_code" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "org_code",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.OrgCode))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/permissions/"
+	{
+		// Encode "permission_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "permission_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.PermissionID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PATCH", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeUpdateOrganizationPermissionRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:KindeBearerAuth"
+			switch err := c.securityKindeBearerAuth(ctx, UpdateOrganizationPermissionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"KindeBearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeUpdateOrganizationPermissionResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // UpdateOrganizationProperties invokes UpdateOrganizationProperties operation.
 //
 // Update organization property values.
@@ -25578,6 +29584,155 @@ func (c *Client) sendUpdateOrganizationProperty(ctx context.Context, params Upda
 	return result, nil
 }
 
+// UpdateOrganizationRole invokes UpdateOrganizationRole operation.
+//
+// Update a role the organization owns. Fields you leave out are not changed. The key cannot be
+// changed after creation.
+// <div>
+// <code>update:organization_roles</code>
+// </div>.
+//
+// PATCH /api/v1/organizations/{org_code}/roles/{role_id}
+func (c *Client) UpdateOrganizationRole(ctx context.Context, request OptUpdateOrganizationRoleReq, params UpdateOrganizationRoleParams) (UpdateOrganizationRoleRes, error) {
+	res, err := c.sendUpdateOrganizationRole(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendUpdateOrganizationRole(ctx context.Context, request OptUpdateOrganizationRoleReq, params UpdateOrganizationRoleParams) (res UpdateOrganizationRoleRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("UpdateOrganizationRole"),
+		semconv.HTTPRequestMethodKey.String("PATCH"),
+		semconv.HTTPRouteKey.String("/api/v1/organizations/{org_code}/roles/{role_id}"),
+	}
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, UpdateOrganizationRoleOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [4]string
+	pathParts[0] = "/api/v1/organizations/"
+	{
+		// Encode "org_code" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "org_code",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.OrgCode))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/roles/"
+	{
+		// Encode "role_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "role_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.RoleID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PATCH", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeUpdateOrganizationRoleRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:KindeBearerAuth"
+			switch err := c.securityKindeBearerAuth(ctx, UpdateOrganizationRoleOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"KindeBearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeUpdateOrganizationRoleResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // UpdateOrganizationSessions invokes UpdateOrganizationSessions operation.
 //
 // Update the organization's session configuration.
@@ -25711,6 +29866,15 @@ func (c *Client) sendUpdateOrganizationSessions(ctx context.Context, request *Up
 // UpdateOrganizationUsers invokes UpdateOrganizationUsers operation.
 //
 // Update users that belong to an organization.
+// `roles` replaces the user's roles. Every key in it must be a business-wide role key, or the key of
+// one of this organization's own roles while organization-managed roles are available on the
+// business's plan. Any other key fails the whole request with `INVALID_ROLES` instead of being
+// skipped. Below that plan the user's organization-managed role assignments are kept but not issued
+// in tokens; they cannot be named in `roles` until the plan is upgraded, and replacing `roles` does
+// not remove them.
+// Users in organizations managed by directory sync cannot be updated
+// (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be
+// made in the upstream identity provider.
 // <div>
 // <code>update:organization_users</code>
 // </div>.
@@ -26604,6 +30768,8 @@ func (c *Client) sendUpdateRoles(ctx context.Context, request OptUpdateRolesReq,
 // When `given_name` or `family_name` is updated and the user is the
 // owner of a family billing customer, the change is also propagated to
 // the corresponding billing customer details.
+// Users managed by directory sync cannot be updated (`USER_MANAGED_BY_DIRECTORY_SYNC`); user and
+// role changes must be made in the upstream identity provider.
 // <div>
 // <code>update:users</code>
 // </div>.

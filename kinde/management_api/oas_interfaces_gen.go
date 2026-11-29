@@ -49,6 +49,10 @@ type CreateApiKeyRes interface {
 	createApiKeyRes()
 }
 
+type CreateApplicationNativeAppRes interface {
+	createApplicationNativeAppRes()
+}
+
 type CreateApplicationRes interface {
 	createApplicationRes()
 }
@@ -85,8 +89,16 @@ type CreateOrganizationInviteRes interface {
 	createOrganizationInviteRes()
 }
 
+type CreateOrganizationPermissionRes interface {
+	createOrganizationPermissionRes()
+}
+
 type CreateOrganizationRes interface {
 	createOrganizationRes()
+}
+
+type CreateOrganizationRoleRes interface {
+	createOrganizationRoleRes()
 }
 
 type CreateOrganizationUserPermissionRes interface {
@@ -145,8 +157,16 @@ type DeleteApiKeyRes interface {
 	deleteApiKeyRes()
 }
 
+type DeleteApplicationNativeAppRes interface {
+	deleteApplicationNativeAppRes()
+}
+
 type DeleteApplicationRes interface {
 	deleteApplicationRes()
+}
+
+type DeleteBillingAgreementRes interface {
+	deleteBillingAgreementRes()
 }
 
 type DeleteCallbackURLsRes interface {
@@ -209,8 +229,16 @@ type DeleteOrganizationLogoRes interface {
 	deleteOrganizationLogoRes()
 }
 
+type DeleteOrganizationPermissionRes interface {
+	deleteOrganizationPermissionRes()
+}
+
 type DeleteOrganizationRes interface {
 	deleteOrganizationRes()
+}
+
+type DeleteOrganizationRoleRes interface {
+	deleteOrganizationRoleRes()
 }
 
 type DeleteOrganizationUserAPIScopeRes interface {
@@ -261,6 +289,10 @@ type EnableOrgConnectionRes interface {
 	enableOrgConnectionRes()
 }
 
+type GetAPIApplicationScopesRes interface {
+	getAPIApplicationScopesRes()
+}
+
 type GetAPIRes interface {
 	getAPIRes()
 }
@@ -293,6 +325,10 @@ type GetApplicationConnectionsRes interface {
 	getApplicationConnectionsRes()
 }
 
+type GetApplicationNativeAppsRes interface {
+	getApplicationNativeAppsRes()
+}
+
 type GetApplicationPropertyValuesRes interface {
 	getApplicationPropertyValuesRes()
 }
@@ -311,6 +347,14 @@ type GetBillingAgreementsRes interface {
 
 type GetBillingEntitlementsRes interface {
 	getBillingEntitlementsRes()
+}
+
+type GetBillingMeterUsageRes interface {
+	getBillingMeterUsageRes()
+}
+
+type GetBillingOneTimePurchasesRes interface {
+	getBillingOneTimePurchasesRes()
 }
 
 type GetBusinessRes interface {
@@ -373,6 +417,10 @@ type GetEventTypesRes interface {
 	getEventTypesRes()
 }
 
+type GetIdentitiesRes interface {
+	getIdentitiesRes()
+}
+
 type GetIdentityRes interface {
 	getIdentityRes()
 }
@@ -405,8 +453,20 @@ type GetOrganizationInvitesRes interface {
 	getOrganizationInvitesRes()
 }
 
+type GetOrganizationMFARes interface {
+	getOrganizationMFARes()
+}
+
 type GetOrganizationPasskeyRes interface {
 	getOrganizationPasskeyRes()
+}
+
+type GetOrganizationPermissionRes interface {
+	getOrganizationPermissionRes()
+}
+
+type GetOrganizationPermissionsRes interface {
+	getOrganizationPermissionsRes()
 }
 
 type GetOrganizationPropertyValuesRes interface {
@@ -421,12 +481,20 @@ type GetOrganizationRoleActiveUsersCountRes interface {
 	getOrganizationRoleActiveUsersCountRes()
 }
 
+type GetOrganizationRoleRes interface {
+	getOrganizationRoleRes()
+}
+
 type GetOrganizationRoleUsersCountRes interface {
 	getOrganizationRoleUsersCountRes()
 }
 
 type GetOrganizationRoleUsersRes interface {
 	getOrganizationRoleUsersRes()
+}
+
+type GetOrganizationRolesRes interface {
+	getOrganizationRolesRes()
 }
 
 type GetOrganizationUserPermissionsRes interface {
@@ -593,12 +661,20 @@ type ResetUsersMFARes interface {
 	resetUsersMFARes()
 }
 
+type RevertBillingAgreementCancellationRes interface {
+	revertBillingAgreementCancellationRes()
+}
+
 type RevokeConnectedAppTokenRes interface {
 	revokeConnectedAppTokenRes()
 }
 
 type RotateApiKeyRes interface {
 	rotateApiKeyRes()
+}
+
+type RotateDirectorySecretRes interface {
+	rotateDirectorySecretRes()
 }
 
 type SearchUsersRes interface {
@@ -615,6 +691,14 @@ type UpdateAPIApplicationsRes interface {
 
 type UpdateAPIScopeRes interface {
 	updateAPIScopeRes()
+}
+
+type UpdateApplicationNativeAppRes interface {
+	updateApplicationNativeAppRes()
+}
+
+type UpdateApplicationNativeSignInRes interface {
+	updateApplicationNativeSignInRes()
 }
 
 type UpdateApplicationRes interface {
@@ -669,6 +753,10 @@ type UpdateOrganizationPasskeyRes interface {
 	updateOrganizationPasskeyRes()
 }
 
+type UpdateOrganizationPermissionRes interface {
+	updateOrganizationPermissionRes()
+}
+
 type UpdateOrganizationPropertiesRes interface {
 	updateOrganizationPropertiesRes()
 }
@@ -679,6 +767,10 @@ type UpdateOrganizationPropertyRes interface {
 
 type UpdateOrganizationRes interface {
 	updateOrganizationRes()
+}
+
+type UpdateOrganizationRoleRes interface {
+	updateOrganizationRoleRes()
 }
 
 type UpdateOrganizationSessionsRes interface {

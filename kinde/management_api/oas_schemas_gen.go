@@ -326,7 +326,9 @@ func (s *AddOrganizationUsersReq) SetUsers(val []AddOrganizationUsersReqUsersIte
 type AddOrganizationUsersReqUsersItem struct {
 	// The users id.
 	ID OptString `json:"id"`
-	// Role keys to assign to the user.
+	// Role keys to assign to the user. Business-wide role keys, or this organization's own role keys
+	// while organization-managed roles are available on the business's plan; any other key fails the
+	// request with `INVALID_ROLES`.
 	Roles []string `json:"roles"`
 	// Permission keys to assign to the user.
 	Permissions []string `json:"permissions"`
@@ -369,6 +371,9 @@ type AddOrganizationUsersResponse struct {
 	// Response message.
 	Message    OptString `json:"message"`
 	UsersAdded []string  `json:"users_added"`
+	// Users that were not added because directory sync manages them in another organization. A
+	// directory-managed user belongs only to the organization their directory owns.
+	UsersBlocked []string `json:"users_blocked"`
 }
 
 // GetCode returns the value of Code.
@@ -386,6 +391,11 @@ func (s *AddOrganizationUsersResponse) GetUsersAdded() []string {
 	return s.UsersAdded
 }
 
+// GetUsersBlocked returns the value of UsersBlocked.
+func (s *AddOrganizationUsersResponse) GetUsersBlocked() []string {
+	return s.UsersBlocked
+}
+
 // SetCode sets the value of Code.
 func (s *AddOrganizationUsersResponse) SetCode(val OptString) {
 	s.Code = val
@@ -399,6 +409,11 @@ func (s *AddOrganizationUsersResponse) SetMessage(val OptString) {
 // SetUsersAdded sets the value of UsersAdded.
 func (s *AddOrganizationUsersResponse) SetUsersAdded(val []string) {
 	s.UsersAdded = val
+}
+
+// SetUsersBlocked sets the value of UsersBlocked.
+func (s *AddOrganizationUsersResponse) SetUsersBlocked(val []string) {
+	s.UsersBlocked = val
 }
 
 func (*AddOrganizationUsersResponse) addOrganizationUsersRes() {}
@@ -545,10 +560,202 @@ func (s *ApplicationAccessRole) SetDescription(val OptNilString) {
 	s.Description = val
 }
 
+// An iOS or Android app registered for an application. Android apps carry package_name and
+// sha256_cert_fingerprints; iOS apps carry team_id and bundle_id.
+// Ref: #/components/schemas/application_native_app
+type ApplicationNativeApp struct {
+	ID                     OptInt                          `json:"id"`
+	Platform               OptApplicationNativeAppPlatform `json:"platform"`
+	PackageName            OptString                       `json:"package_name"`
+	SHA256CertFingerprints []string                        `json:"sha256_cert_fingerprints"`
+	TeamID                 OptString                       `json:"team_id"`
+	BundleID               OptString                       `json:"bundle_id"`
+	// Whether native sign-in and native passkey registration require this app to attest (App Attest on
+	// iOS, Key Attestation on Android). Defaults to `off`. This is enforced for the whole application.
+	// While any of its native apps is `required`, every native sign-in and passkey registration on it
+	// must attest, including from apps set to `off`, because a request that does not attest cannot prove
+	// which app sent it.
+	AttestationRequirement OptApplicationNativeAppAttestationRequirement `json:"attestation_requirement"`
+	// IOS only. Whether App Attest keys from development-signed builds are accepted. Turn it off for App
+	// Store and TestFlight builds.
+	AllowAppAttestDevelopment OptBool `json:"allow_app_attest_development"`
+}
+
+// GetID returns the value of ID.
+func (s *ApplicationNativeApp) GetID() OptInt {
+	return s.ID
+}
+
+// GetPlatform returns the value of Platform.
+func (s *ApplicationNativeApp) GetPlatform() OptApplicationNativeAppPlatform {
+	return s.Platform
+}
+
+// GetPackageName returns the value of PackageName.
+func (s *ApplicationNativeApp) GetPackageName() OptString {
+	return s.PackageName
+}
+
+// GetSHA256CertFingerprints returns the value of SHA256CertFingerprints.
+func (s *ApplicationNativeApp) GetSHA256CertFingerprints() []string {
+	return s.SHA256CertFingerprints
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *ApplicationNativeApp) GetTeamID() OptString {
+	return s.TeamID
+}
+
+// GetBundleID returns the value of BundleID.
+func (s *ApplicationNativeApp) GetBundleID() OptString {
+	return s.BundleID
+}
+
+// GetAttestationRequirement returns the value of AttestationRequirement.
+func (s *ApplicationNativeApp) GetAttestationRequirement() OptApplicationNativeAppAttestationRequirement {
+	return s.AttestationRequirement
+}
+
+// GetAllowAppAttestDevelopment returns the value of AllowAppAttestDevelopment.
+func (s *ApplicationNativeApp) GetAllowAppAttestDevelopment() OptBool {
+	return s.AllowAppAttestDevelopment
+}
+
+// SetID sets the value of ID.
+func (s *ApplicationNativeApp) SetID(val OptInt) {
+	s.ID = val
+}
+
+// SetPlatform sets the value of Platform.
+func (s *ApplicationNativeApp) SetPlatform(val OptApplicationNativeAppPlatform) {
+	s.Platform = val
+}
+
+// SetPackageName sets the value of PackageName.
+func (s *ApplicationNativeApp) SetPackageName(val OptString) {
+	s.PackageName = val
+}
+
+// SetSHA256CertFingerprints sets the value of SHA256CertFingerprints.
+func (s *ApplicationNativeApp) SetSHA256CertFingerprints(val []string) {
+	s.SHA256CertFingerprints = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *ApplicationNativeApp) SetTeamID(val OptString) {
+	s.TeamID = val
+}
+
+// SetBundleID sets the value of BundleID.
+func (s *ApplicationNativeApp) SetBundleID(val OptString) {
+	s.BundleID = val
+}
+
+// SetAttestationRequirement sets the value of AttestationRequirement.
+func (s *ApplicationNativeApp) SetAttestationRequirement(val OptApplicationNativeAppAttestationRequirement) {
+	s.AttestationRequirement = val
+}
+
+// SetAllowAppAttestDevelopment sets the value of AllowAppAttestDevelopment.
+func (s *ApplicationNativeApp) SetAllowAppAttestDevelopment(val OptBool) {
+	s.AllowAppAttestDevelopment = val
+}
+
+// Whether native sign-in and native passkey registration require this app to attest (App Attest on
+// iOS, Key Attestation on Android). Defaults to `off`. This is enforced for the whole application.
+// While any of its native apps is `required`, every native sign-in and passkey registration on it
+// must attest, including from apps set to `off`, because a request that does not attest cannot prove
+// which app sent it.
+type ApplicationNativeAppAttestationRequirement string
+
+const (
+	ApplicationNativeAppAttestationRequirementOff      ApplicationNativeAppAttestationRequirement = "off"
+	ApplicationNativeAppAttestationRequirementRequired ApplicationNativeAppAttestationRequirement = "required"
+)
+
+// AllValues returns all ApplicationNativeAppAttestationRequirement values.
+func (ApplicationNativeAppAttestationRequirement) AllValues() []ApplicationNativeAppAttestationRequirement {
+	return []ApplicationNativeAppAttestationRequirement{
+		ApplicationNativeAppAttestationRequirementOff,
+		ApplicationNativeAppAttestationRequirementRequired,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ApplicationNativeAppAttestationRequirement) MarshalText() ([]byte, error) {
+	switch s {
+	case ApplicationNativeAppAttestationRequirementOff:
+		return []byte(s), nil
+	case ApplicationNativeAppAttestationRequirementRequired:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ApplicationNativeAppAttestationRequirement) UnmarshalText(data []byte) error {
+	switch ApplicationNativeAppAttestationRequirement(data) {
+	case ApplicationNativeAppAttestationRequirementOff:
+		*s = ApplicationNativeAppAttestationRequirementOff
+		return nil
+	case ApplicationNativeAppAttestationRequirementRequired:
+		*s = ApplicationNativeAppAttestationRequirementRequired
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ApplicationNativeAppPlatform string
+
+const (
+	ApplicationNativeAppPlatformAndroid ApplicationNativeAppPlatform = "android"
+	ApplicationNativeAppPlatformIos     ApplicationNativeAppPlatform = "ios"
+)
+
+// AllValues returns all ApplicationNativeAppPlatform values.
+func (ApplicationNativeAppPlatform) AllValues() []ApplicationNativeAppPlatform {
+	return []ApplicationNativeAppPlatform{
+		ApplicationNativeAppPlatformAndroid,
+		ApplicationNativeAppPlatformIos,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ApplicationNativeAppPlatform) MarshalText() ([]byte, error) {
+	switch s {
+	case ApplicationNativeAppPlatformAndroid:
+		return []byte(s), nil
+	case ApplicationNativeAppPlatformIos:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ApplicationNativeAppPlatform) UnmarshalText(data []byte) error {
+	switch ApplicationNativeAppPlatform(data) {
+	case ApplicationNativeAppPlatformAndroid:
+		*s = ApplicationNativeAppPlatformAndroid
+		return nil
+	case ApplicationNativeAppPlatformIos:
+		*s = ApplicationNativeAppPlatformIos
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/applications
 type Applications struct {
-	ID   OptString `json:"id"`
+	// The application's ID, which is also its client ID.
+	ID OptString `json:"id"`
+	// The application's name.
 	Name OptString `json:"name"`
+	// The display name of the application type. GET /api/v1/applications/{application_id} returns the
+	// type's code instead, for example `m2m`.
 	Type OptString `json:"type"`
 }
 
@@ -636,6 +843,9 @@ func (*AuthorizeAppAPIResponse) updateAPIApplicationsRes() {}
 type Category struct {
 	ID   OptString `json:"id"`
 	Name OptString `json:"name"`
+	// What the category's properties apply to, `usr` for users, `org` for organizations or `app` for
+	// applications.
+	Context OptNilString `json:"context"`
 }
 
 // GetID returns the value of ID.
@@ -648,6 +858,11 @@ func (s *Category) GetName() OptString {
 	return s.Name
 }
 
+// GetContext returns the value of Context.
+func (s *Category) GetContext() OptNilString {
+	return s.Context
+}
+
 // SetID sets the value of ID.
 func (s *Category) SetID(val OptString) {
 	s.ID = val
@@ -656,6 +871,11 @@ func (s *Category) SetID(val OptString) {
 // SetName sets the value of Name.
 func (s *Category) SetName(val OptString) {
 	s.Name = val
+}
+
+// SetContext sets the value of Context.
+func (s *Category) SetContext(val OptNilString) {
+	s.Context = val
 }
 
 // Ref: #/components/schemas/connected_apps_access_token
@@ -1130,11 +1350,246 @@ type CreateApplicationForbidden ErrorResponse
 
 func (*CreateApplicationForbidden) createApplicationRes() {}
 
+type CreateApplicationNativeAppBadRequest ErrorResponse
+
+func (*CreateApplicationNativeAppBadRequest) createApplicationNativeAppRes() {}
+
+type CreateApplicationNativeAppCreated struct {
+	Code      OptString               `json:"code"`
+	Message   OptString               `json:"message"`
+	NativeApp OptApplicationNativeApp `json:"native_app"`
+}
+
+// GetCode returns the value of Code.
+func (s *CreateApplicationNativeAppCreated) GetCode() OptString {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *CreateApplicationNativeAppCreated) GetMessage() OptString {
+	return s.Message
+}
+
+// GetNativeApp returns the value of NativeApp.
+func (s *CreateApplicationNativeAppCreated) GetNativeApp() OptApplicationNativeApp {
+	return s.NativeApp
+}
+
+// SetCode sets the value of Code.
+func (s *CreateApplicationNativeAppCreated) SetCode(val OptString) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *CreateApplicationNativeAppCreated) SetMessage(val OptString) {
+	s.Message = val
+}
+
+// SetNativeApp sets the value of NativeApp.
+func (s *CreateApplicationNativeAppCreated) SetNativeApp(val OptApplicationNativeApp) {
+	s.NativeApp = val
+}
+
+func (*CreateApplicationNativeAppCreated) createApplicationNativeAppRes() {}
+
+type CreateApplicationNativeAppForbidden ErrorResponse
+
+func (*CreateApplicationNativeAppForbidden) createApplicationNativeAppRes() {}
+
+type CreateApplicationNativeAppReq struct {
+	Platform CreateApplicationNativeAppReqPlatform `json:"platform"`
+	// Android only. The application id.
+	PackageName OptString `json:"package_name"`
+	// Android only. 1 to 10 SHA-256 signing-certificate fingerprints, usually the upload key and the
+	// Play App Signing key. Colons between bytes are optional; fingerprints are stored and returned
+	// uppercase and colon-separated.
+	SHA256CertFingerprints []string `json:"sha256_cert_fingerprints"`
+	// IOS only. The 10-character Apple Team ID.
+	TeamID OptString `json:"team_id"`
+	// IOS only. The bundle identifier.
+	BundleID OptString `json:"bundle_id"`
+	// Whether native sign-in and native passkey registration require this app to attest (App Attest on
+	// iOS, Key Attestation on Android). Defaults to `off`. This is enforced for the whole application.
+	// While any of its native apps is `required`, every native sign-in and passkey registration on it
+	// must attest, including from apps set to `off`, because a request that does not attest cannot prove
+	// which app sent it. Setting `required` also requires the `update:application_native_apps` scope;
+	// without it the request is refused with `SCOPE_MISSING`.
+	AttestationRequirement OptCreateApplicationNativeAppReqAttestationRequirement `json:"attestation_requirement"`
+	// IOS only. Accept App Attest keys from development-signed builds. Defaults to `false`. Setting
+	// `true` also requires the `update:application_native_apps` scope; without it the request is refused
+	// with `SCOPE_MISSING`.
+	AllowAppAttestDevelopment OptBool `json:"allow_app_attest_development"`
+}
+
+// GetPlatform returns the value of Platform.
+func (s *CreateApplicationNativeAppReq) GetPlatform() CreateApplicationNativeAppReqPlatform {
+	return s.Platform
+}
+
+// GetPackageName returns the value of PackageName.
+func (s *CreateApplicationNativeAppReq) GetPackageName() OptString {
+	return s.PackageName
+}
+
+// GetSHA256CertFingerprints returns the value of SHA256CertFingerprints.
+func (s *CreateApplicationNativeAppReq) GetSHA256CertFingerprints() []string {
+	return s.SHA256CertFingerprints
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *CreateApplicationNativeAppReq) GetTeamID() OptString {
+	return s.TeamID
+}
+
+// GetBundleID returns the value of BundleID.
+func (s *CreateApplicationNativeAppReq) GetBundleID() OptString {
+	return s.BundleID
+}
+
+// GetAttestationRequirement returns the value of AttestationRequirement.
+func (s *CreateApplicationNativeAppReq) GetAttestationRequirement() OptCreateApplicationNativeAppReqAttestationRequirement {
+	return s.AttestationRequirement
+}
+
+// GetAllowAppAttestDevelopment returns the value of AllowAppAttestDevelopment.
+func (s *CreateApplicationNativeAppReq) GetAllowAppAttestDevelopment() OptBool {
+	return s.AllowAppAttestDevelopment
+}
+
+// SetPlatform sets the value of Platform.
+func (s *CreateApplicationNativeAppReq) SetPlatform(val CreateApplicationNativeAppReqPlatform) {
+	s.Platform = val
+}
+
+// SetPackageName sets the value of PackageName.
+func (s *CreateApplicationNativeAppReq) SetPackageName(val OptString) {
+	s.PackageName = val
+}
+
+// SetSHA256CertFingerprints sets the value of SHA256CertFingerprints.
+func (s *CreateApplicationNativeAppReq) SetSHA256CertFingerprints(val []string) {
+	s.SHA256CertFingerprints = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *CreateApplicationNativeAppReq) SetTeamID(val OptString) {
+	s.TeamID = val
+}
+
+// SetBundleID sets the value of BundleID.
+func (s *CreateApplicationNativeAppReq) SetBundleID(val OptString) {
+	s.BundleID = val
+}
+
+// SetAttestationRequirement sets the value of AttestationRequirement.
+func (s *CreateApplicationNativeAppReq) SetAttestationRequirement(val OptCreateApplicationNativeAppReqAttestationRequirement) {
+	s.AttestationRequirement = val
+}
+
+// SetAllowAppAttestDevelopment sets the value of AllowAppAttestDevelopment.
+func (s *CreateApplicationNativeAppReq) SetAllowAppAttestDevelopment(val OptBool) {
+	s.AllowAppAttestDevelopment = val
+}
+
+// Whether native sign-in and native passkey registration require this app to attest (App Attest on
+// iOS, Key Attestation on Android). Defaults to `off`. This is enforced for the whole application.
+// While any of its native apps is `required`, every native sign-in and passkey registration on it
+// must attest, including from apps set to `off`, because a request that does not attest cannot prove
+// which app sent it. Setting `required` also requires the `update:application_native_apps` scope;
+// without it the request is refused with `SCOPE_MISSING`.
+type CreateApplicationNativeAppReqAttestationRequirement string
+
+const (
+	CreateApplicationNativeAppReqAttestationRequirementOff      CreateApplicationNativeAppReqAttestationRequirement = "off"
+	CreateApplicationNativeAppReqAttestationRequirementRequired CreateApplicationNativeAppReqAttestationRequirement = "required"
+)
+
+// AllValues returns all CreateApplicationNativeAppReqAttestationRequirement values.
+func (CreateApplicationNativeAppReqAttestationRequirement) AllValues() []CreateApplicationNativeAppReqAttestationRequirement {
+	return []CreateApplicationNativeAppReqAttestationRequirement{
+		CreateApplicationNativeAppReqAttestationRequirementOff,
+		CreateApplicationNativeAppReqAttestationRequirementRequired,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CreateApplicationNativeAppReqAttestationRequirement) MarshalText() ([]byte, error) {
+	switch s {
+	case CreateApplicationNativeAppReqAttestationRequirementOff:
+		return []byte(s), nil
+	case CreateApplicationNativeAppReqAttestationRequirementRequired:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CreateApplicationNativeAppReqAttestationRequirement) UnmarshalText(data []byte) error {
+	switch CreateApplicationNativeAppReqAttestationRequirement(data) {
+	case CreateApplicationNativeAppReqAttestationRequirementOff:
+		*s = CreateApplicationNativeAppReqAttestationRequirementOff
+		return nil
+	case CreateApplicationNativeAppReqAttestationRequirementRequired:
+		*s = CreateApplicationNativeAppReqAttestationRequirementRequired
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CreateApplicationNativeAppReqPlatform string
+
+const (
+	CreateApplicationNativeAppReqPlatformAndroid CreateApplicationNativeAppReqPlatform = "android"
+	CreateApplicationNativeAppReqPlatformIos     CreateApplicationNativeAppReqPlatform = "ios"
+)
+
+// AllValues returns all CreateApplicationNativeAppReqPlatform values.
+func (CreateApplicationNativeAppReqPlatform) AllValues() []CreateApplicationNativeAppReqPlatform {
+	return []CreateApplicationNativeAppReqPlatform{
+		CreateApplicationNativeAppReqPlatformAndroid,
+		CreateApplicationNativeAppReqPlatformIos,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CreateApplicationNativeAppReqPlatform) MarshalText() ([]byte, error) {
+	switch s {
+	case CreateApplicationNativeAppReqPlatformAndroid:
+		return []byte(s), nil
+	case CreateApplicationNativeAppReqPlatformIos:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CreateApplicationNativeAppReqPlatform) UnmarshalText(data []byte) error {
+	switch CreateApplicationNativeAppReqPlatform(data) {
+	case CreateApplicationNativeAppReqPlatformAndroid:
+		*s = CreateApplicationNativeAppReqPlatformAndroid
+		return nil
+	case CreateApplicationNativeAppReqPlatformIos:
+		*s = CreateApplicationNativeAppReqPlatformIos
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CreateApplicationNativeAppTooManyRequests ErrorResponse
+
+func (*CreateApplicationNativeAppTooManyRequests) createApplicationNativeAppRes() {}
+
 type CreateApplicationReq struct {
 	// The application's name.
 	Name string `json:"name"`
 	// The application's type. Use `reg` for regular server rendered applications, `spa` for single-page
-	// applications, `m2m` for machine-to-machine applications, and `device` for devices and IoT.
+	// applications, `m2m` for machine-to-machine applications, `device` for devices and IoT, and
+	// `dcr_application` for AI agents and MCP applications. The number of `dcr_application` applications
+	// is limited by your plan.
 	Type CreateApplicationReqType `json:"type"`
 	// Scope an M2M application to an org (Plus plan required).
 	OrgCode OptNilString `json:"org_code"`
@@ -1171,14 +1626,17 @@ func (s *CreateApplicationReq) SetOrgCode(val OptNilString) {
 }
 
 // The application's type. Use `reg` for regular server rendered applications, `spa` for single-page
-// applications, `m2m` for machine-to-machine applications, and `device` for devices and IoT.
+// applications, `m2m` for machine-to-machine applications, `device` for devices and IoT, and
+// `dcr_application` for AI agents and MCP applications. The number of `dcr_application` applications
+// is limited by your plan.
 type CreateApplicationReqType string
 
 const (
-	CreateApplicationReqTypeReg    CreateApplicationReqType = "reg"
-	CreateApplicationReqTypeSpa    CreateApplicationReqType = "spa"
-	CreateApplicationReqTypeM2m    CreateApplicationReqType = "m2m"
-	CreateApplicationReqTypeDevice CreateApplicationReqType = "device"
+	CreateApplicationReqTypeReg            CreateApplicationReqType = "reg"
+	CreateApplicationReqTypeSpa            CreateApplicationReqType = "spa"
+	CreateApplicationReqTypeM2m            CreateApplicationReqType = "m2m"
+	CreateApplicationReqTypeDevice         CreateApplicationReqType = "device"
+	CreateApplicationReqTypeDcrApplication CreateApplicationReqType = "dcr_application"
 )
 
 // AllValues returns all CreateApplicationReqType values.
@@ -1188,6 +1646,7 @@ func (CreateApplicationReqType) AllValues() []CreateApplicationReqType {
 		CreateApplicationReqTypeSpa,
 		CreateApplicationReqTypeM2m,
 		CreateApplicationReqTypeDevice,
+		CreateApplicationReqTypeDcrApplication,
 	}
 }
 
@@ -1201,6 +1660,8 @@ func (s CreateApplicationReqType) MarshalText() ([]byte, error) {
 	case CreateApplicationReqTypeM2m:
 		return []byte(s), nil
 	case CreateApplicationReqTypeDevice:
+		return []byte(s), nil
+	case CreateApplicationReqTypeDcrApplication:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -1221,6 +1682,9 @@ func (s *CreateApplicationReqType) UnmarshalText(data []byte) error {
 		return nil
 	case CreateApplicationReqTypeDevice:
 		*s = CreateApplicationReqTypeDevice
+		return nil
+	case CreateApplicationReqTypeDcrApplication:
+		*s = CreateApplicationReqTypeDcrApplication
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -1322,12 +1786,22 @@ func (*CreateBillingAgreementForbidden) createBillingAgreementRes() {}
 type CreateBillingAgreementReq struct {
 	// The ID of the billing customer to create a new agreement for.
 	CustomerID string `json:"customer_id"`
-	// The code of the billing plan the new agreement will be based on.
+	// The code of the billing plan the new agreement will be based on. The plan can be in a different
+	// billing group from the customer's current agreement, but it must match the customer type
+	// (organization or user).
 	PlanCode string `json:"plan_code"`
+	// Published version number to assign. Omit it to assign the latest version. Posting the customer's
+	// current plan_code does not move them onto a newer version. Name a different published version to
+	// do that. Unknown versions, and versions that were never published, return PLAN_VERSION_NOT_FOUND.
+	PlanVersion OptNilInt `json:"plan_version"`
 	// Generate a final invoice for any un-invoiced metered usage.
 	IsInvoiceNow OptBool `json:"is_invoice_now"`
 	// Generate a proration invoice item that credits remaining unused features.
 	IsProrate OptBool `json:"is_prorate"`
+	// When true, the new agreement starts paid even if the plan has a trial. Omit it, or send false, to
+	// apply the plan's trial. A repeat trial is not refused unless this is true. Self-serve portal
+	// signups are separate and do not start a second trial.
+	SkipTrial OptBool `json:"skip_trial"`
 }
 
 // GetCustomerID returns the value of CustomerID.
@@ -1340,6 +1814,11 @@ func (s *CreateBillingAgreementReq) GetPlanCode() string {
 	return s.PlanCode
 }
 
+// GetPlanVersion returns the value of PlanVersion.
+func (s *CreateBillingAgreementReq) GetPlanVersion() OptNilInt {
+	return s.PlanVersion
+}
+
 // GetIsInvoiceNow returns the value of IsInvoiceNow.
 func (s *CreateBillingAgreementReq) GetIsInvoiceNow() OptBool {
 	return s.IsInvoiceNow
@@ -1348,6 +1827,11 @@ func (s *CreateBillingAgreementReq) GetIsInvoiceNow() OptBool {
 // GetIsProrate returns the value of IsProrate.
 func (s *CreateBillingAgreementReq) GetIsProrate() OptBool {
 	return s.IsProrate
+}
+
+// GetSkipTrial returns the value of SkipTrial.
+func (s *CreateBillingAgreementReq) GetSkipTrial() OptBool {
+	return s.SkipTrial
 }
 
 // SetCustomerID sets the value of CustomerID.
@@ -1360,6 +1844,11 @@ func (s *CreateBillingAgreementReq) SetPlanCode(val string) {
 	s.PlanCode = val
 }
 
+// SetPlanVersion sets the value of PlanVersion.
+func (s *CreateBillingAgreementReq) SetPlanVersion(val OptNilInt) {
+	s.PlanVersion = val
+}
+
 // SetIsInvoiceNow sets the value of IsInvoiceNow.
 func (s *CreateBillingAgreementReq) SetIsInvoiceNow(val OptBool) {
 	s.IsInvoiceNow = val
@@ -1368,6 +1857,11 @@ func (s *CreateBillingAgreementReq) SetIsInvoiceNow(val OptBool) {
 // SetIsProrate sets the value of IsProrate.
 func (s *CreateBillingAgreementReq) SetIsProrate(val OptBool) {
 	s.IsProrate = val
+}
+
+// SetSkipTrial sets the value of SkipTrial.
+func (s *CreateBillingAgreementReq) SetSkipTrial(val OptBool) {
+	s.SkipTrial = val
 }
 
 type CreateBillingAgreementTooManyRequests ErrorResponse
@@ -1532,8 +2026,10 @@ type CreateConnectionReq struct {
 	// Client IDs of applications in which this connection is to be enabled.
 	EnabledApplications []string `json:"enabled_applications"`
 	// Enterprise connections only - the code for organization that manages this connection.
-	OrganizationCode OptNilString                  `json:"organization_code"`
-	Options          OptCreateConnectionReqOptions `json:"options"`
+	OrganizationCode OptNilString `json:"organization_code"`
+	// Connection options for the strategy. For SAML, Microsoft Entra ID (OAuth 2.0) and OpenID Connect
+	// strategies, an option not listed for the strategy is rejected with INVALID_OPTIONS.
+	Options OptCreateConnectionReqOptions `json:"options"`
 }
 
 // GetName returns the value of Name.
@@ -1596,12 +2092,15 @@ func (s *CreateConnectionReq) SetOptions(val OptCreateConnectionReqOptions) {
 	s.Options = val
 }
 
+// Connection options for the strategy. For SAML, Microsoft Entra ID (OAuth 2.0) and OpenID Connect
+// strategies, an option not listed for the strategy is rejected with INVALID_OPTIONS.
 // CreateConnectionReqOptions represents sum type.
 type CreateConnectionReqOptions struct {
 	Type                        CreateConnectionReqOptionsType // switch on this field
 	CreateConnectionReqOptions0 CreateConnectionReqOptions0
 	CreateConnectionReqOptions1 CreateConnectionReqOptions1
 	CreateConnectionReqOptions2 CreateConnectionReqOptions2
+	CreateConnectionReqOptions3 CreateConnectionReqOptions3
 }
 
 // CreateConnectionReqOptionsType is oneOf type of CreateConnectionReqOptions.
@@ -1612,6 +2111,7 @@ const (
 	CreateConnectionReqOptions0CreateConnectionReqOptions CreateConnectionReqOptionsType = "CreateConnectionReqOptions0"
 	CreateConnectionReqOptions1CreateConnectionReqOptions CreateConnectionReqOptionsType = "CreateConnectionReqOptions1"
 	CreateConnectionReqOptions2CreateConnectionReqOptions CreateConnectionReqOptionsType = "CreateConnectionReqOptions2"
+	CreateConnectionReqOptions3CreateConnectionReqOptions CreateConnectionReqOptionsType = "CreateConnectionReqOptions3"
 )
 
 // IsCreateConnectionReqOptions0 reports whether CreateConnectionReqOptions is CreateConnectionReqOptions0.
@@ -1627,6 +2127,11 @@ func (s CreateConnectionReqOptions) IsCreateConnectionReqOptions1() bool {
 // IsCreateConnectionReqOptions2 reports whether CreateConnectionReqOptions is CreateConnectionReqOptions2.
 func (s CreateConnectionReqOptions) IsCreateConnectionReqOptions2() bool {
 	return s.Type == CreateConnectionReqOptions2CreateConnectionReqOptions
+}
+
+// IsCreateConnectionReqOptions3 reports whether CreateConnectionReqOptions is CreateConnectionReqOptions3.
+func (s CreateConnectionReqOptions) IsCreateConnectionReqOptions3() bool {
+	return s.Type == CreateConnectionReqOptions3CreateConnectionReqOptions
 }
 
 // SetCreateConnectionReqOptions0 sets CreateConnectionReqOptions to CreateConnectionReqOptions0.
@@ -1692,6 +2197,27 @@ func NewCreateConnectionReqOptions2CreateConnectionReqOptions(v CreateConnection
 	return s
 }
 
+// SetCreateConnectionReqOptions3 sets CreateConnectionReqOptions to CreateConnectionReqOptions3.
+func (s *CreateConnectionReqOptions) SetCreateConnectionReqOptions3(v CreateConnectionReqOptions3) {
+	s.Type = CreateConnectionReqOptions3CreateConnectionReqOptions
+	s.CreateConnectionReqOptions3 = v
+}
+
+// GetCreateConnectionReqOptions3 returns CreateConnectionReqOptions3 and true boolean if CreateConnectionReqOptions is CreateConnectionReqOptions3.
+func (s CreateConnectionReqOptions) GetCreateConnectionReqOptions3() (v CreateConnectionReqOptions3, ok bool) {
+	if !s.IsCreateConnectionReqOptions3() {
+		return v, false
+	}
+	return s.CreateConnectionReqOptions3, true
+}
+
+// NewCreateConnectionReqOptions3CreateConnectionReqOptions returns new CreateConnectionReqOptions from CreateConnectionReqOptions3.
+func NewCreateConnectionReqOptions3CreateConnectionReqOptions(v CreateConnectionReqOptions3) CreateConnectionReqOptions {
+	var s CreateConnectionReqOptions
+	s.SetCreateConnectionReqOptions3(v)
+	return s
+}
+
 // Social connection options (e.g., Google SSO).
 type CreateConnectionReqOptions0 struct {
 	// OAuth client ID.
@@ -1700,8 +2226,21 @@ type CreateConnectionReqOptions0 struct {
 	ClientSecret OptString `json:"client_secret"`
 	// Use custom domain callback URL.
 	IsUseCustomDomain OptBool `json:"is_use_custom_domain"`
-	// Trust this connection for account merging.
+	// Deprecated. Use trust_mode instead. true maps to trust_mode trust, false to none. Ignored when
+	// trust_mode is also sent. On update, a stored mode is kept unless this flag contradicts it (false
+	// clears trust, true sets trust). Echoing false does not clear validate.
+	//
+	// Deprecated: schema marks this property as deprecated.
 	IsTrusted OptBool `json:"is_trusted"`
+	// How email addresses from this connection are trusted for account merging. none never merges on
+	// email alone; validate sends a one-time code to the address on the first sign-in through the
+	// connection, and creates or merges the user only once it is verified; trust merges immediately.
+	TrustMode OptCreateConnectionReqOptions0TrustMode `json:"trust_mode"`
+	// Allow passkeys for users of this connection. When true, users are offered passkey setup after
+	// signing in with this connection (required when the passkey policy is mandatory). Home realm never
+	// sends users to a social connection, so a passkey sign-in has nothing to skip here. Defaults to
+	// false.
+	IsPasskeyAllowed OptBool `json:"is_passkey_allowed"`
 }
 
 // GetClientID returns the value of ClientID.
@@ -1724,6 +2263,16 @@ func (s *CreateConnectionReqOptions0) GetIsTrusted() OptBool {
 	return s.IsTrusted
 }
 
+// GetTrustMode returns the value of TrustMode.
+func (s *CreateConnectionReqOptions0) GetTrustMode() OptCreateConnectionReqOptions0TrustMode {
+	return s.TrustMode
+}
+
+// GetIsPasskeyAllowed returns the value of IsPasskeyAllowed.
+func (s *CreateConnectionReqOptions0) GetIsPasskeyAllowed() OptBool {
+	return s.IsPasskeyAllowed
+}
+
 // SetClientID sets the value of ClientID.
 func (s *CreateConnectionReqOptions0) SetClientID(val OptString) {
 	s.ClientID = val
@@ -1742,6 +2291,67 @@ func (s *CreateConnectionReqOptions0) SetIsUseCustomDomain(val OptBool) {
 // SetIsTrusted sets the value of IsTrusted.
 func (s *CreateConnectionReqOptions0) SetIsTrusted(val OptBool) {
 	s.IsTrusted = val
+}
+
+// SetTrustMode sets the value of TrustMode.
+func (s *CreateConnectionReqOptions0) SetTrustMode(val OptCreateConnectionReqOptions0TrustMode) {
+	s.TrustMode = val
+}
+
+// SetIsPasskeyAllowed sets the value of IsPasskeyAllowed.
+func (s *CreateConnectionReqOptions0) SetIsPasskeyAllowed(val OptBool) {
+	s.IsPasskeyAllowed = val
+}
+
+// How email addresses from this connection are trusted for account merging. none never merges on
+// email alone; validate sends a one-time code to the address on the first sign-in through the
+// connection, and creates or merges the user only once it is verified; trust merges immediately.
+type CreateConnectionReqOptions0TrustMode string
+
+const (
+	CreateConnectionReqOptions0TrustModeNone     CreateConnectionReqOptions0TrustMode = "none"
+	CreateConnectionReqOptions0TrustModeValidate CreateConnectionReqOptions0TrustMode = "validate"
+	CreateConnectionReqOptions0TrustModeTrust    CreateConnectionReqOptions0TrustMode = "trust"
+)
+
+// AllValues returns all CreateConnectionReqOptions0TrustMode values.
+func (CreateConnectionReqOptions0TrustMode) AllValues() []CreateConnectionReqOptions0TrustMode {
+	return []CreateConnectionReqOptions0TrustMode{
+		CreateConnectionReqOptions0TrustModeNone,
+		CreateConnectionReqOptions0TrustModeValidate,
+		CreateConnectionReqOptions0TrustModeTrust,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CreateConnectionReqOptions0TrustMode) MarshalText() ([]byte, error) {
+	switch s {
+	case CreateConnectionReqOptions0TrustModeNone:
+		return []byte(s), nil
+	case CreateConnectionReqOptions0TrustModeValidate:
+		return []byte(s), nil
+	case CreateConnectionReqOptions0TrustModeTrust:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CreateConnectionReqOptions0TrustMode) UnmarshalText(data []byte) error {
+	switch CreateConnectionReqOptions0TrustMode(data) {
+	case CreateConnectionReqOptions0TrustModeNone:
+		*s = CreateConnectionReqOptions0TrustModeNone
+		return nil
+	case CreateConnectionReqOptions0TrustModeValidate:
+		*s = CreateConnectionReqOptions0TrustModeValidate
+		return nil
+	case CreateConnectionReqOptions0TrustModeTrust:
+		*s = CreateConnectionReqOptions0TrustModeTrust
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Azure AD connection options.
@@ -1779,8 +2389,26 @@ type CreateConnectionReqOptions1 struct {
 	UpstreamParams OptCreateConnectionReqOptions1UpstreamParams `json:"upstream_params"`
 	// Use custom domain callback URL.
 	IsUseCustomDomain OptBool `json:"is_use_custom_domain"`
-	// Trust this connection for account merging.
+	// Deprecated. Use trust_mode instead. true maps to trust_mode trust, false to none. Ignored when
+	// trust_mode is also sent. On update, a stored mode is kept unless this flag contradicts it (false
+	// clears trust, true sets trust). Echoing false does not clear validate.
+	//
+	// Deprecated: schema marks this property as deprecated.
 	IsTrusted OptBool `json:"is_trusted"`
+	// How email addresses from this connection are trusted for account merging. none never merges on
+	// email alone; validate sends a one-time code to the address before it merges with an existing user,
+	// and before it creates a new user when is_strict_mode is false; trust merges immediately. On a
+	// connection that an organization owns, trust acts as validate, because an admin of that
+	// organization can change its identity provider in the self-serve portal.
+	TrustMode OptCreateConnectionReqOptions1TrustMode `json:"trust_mode"`
+	// Allow passkeys for users of this connection. When true, users are offered passkey setup after
+	// signing in with this connection (required when the passkey policy is mandatory), and a passkey
+	// sign-in is not sent to this connection by home realm for a user who has signed in with this
+	// connection before (for a connection an organization owns, also only for its members); anyone else
+	// signs in through the connection once. A passkey sign-in does not contact the identity provider, so
+	// disabling a user there does not stop it; remove the user's passkeys in Kinde as well. Defaults to
+	// false.
+	IsPasskeyAllowed OptBool `json:"is_passkey_allowed"`
 }
 
 // GetClientID returns the value of ClientID.
@@ -1858,6 +2486,16 @@ func (s *CreateConnectionReqOptions1) GetIsTrusted() OptBool {
 	return s.IsTrusted
 }
 
+// GetTrustMode returns the value of TrustMode.
+func (s *CreateConnectionReqOptions1) GetTrustMode() OptCreateConnectionReqOptions1TrustMode {
+	return s.TrustMode
+}
+
+// GetIsPasskeyAllowed returns the value of IsPasskeyAllowed.
+func (s *CreateConnectionReqOptions1) GetIsPasskeyAllowed() OptBool {
+	return s.IsPasskeyAllowed
+}
+
 // SetClientID sets the value of ClientID.
 func (s *CreateConnectionReqOptions1) SetClientID(val OptString) {
 	s.ClientID = val
@@ -1933,6 +2571,16 @@ func (s *CreateConnectionReqOptions1) SetIsTrusted(val OptBool) {
 	s.IsTrusted = val
 }
 
+// SetTrustMode sets the value of TrustMode.
+func (s *CreateConnectionReqOptions1) SetTrustMode(val OptCreateConnectionReqOptions1TrustMode) {
+	s.TrustMode = val
+}
+
+// SetIsPasskeyAllowed sets the value of IsPasskeyAllowed.
+func (s *CreateConnectionReqOptions1) SetIsPasskeyAllowed(val OptBool) {
+	s.IsPasskeyAllowed = val
+}
+
 // Controls when the SSO sign-in button is shown for this connection. Replaces
 // is_force_show_sso_button. "auto" shows the button unless a home realm domain is set, "show" always
 // shows it, "hide" never shows it. Takes precedence over is_force_show_sso_button when both are sent.
@@ -1978,6 +2626,59 @@ func (s *CreateConnectionReqOptions1SSOButtonDisplay) UnmarshalText(data []byte)
 		return nil
 	case CreateConnectionReqOptions1SSOButtonDisplayHide:
 		*s = CreateConnectionReqOptions1SSOButtonDisplayHide
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How email addresses from this connection are trusted for account merging. none never merges on
+// email alone; validate sends a one-time code to the address before it merges with an existing user,
+// and before it creates a new user when is_strict_mode is false; trust merges immediately. On a
+// connection that an organization owns, trust acts as validate, because an admin of that
+// organization can change its identity provider in the self-serve portal.
+type CreateConnectionReqOptions1TrustMode string
+
+const (
+	CreateConnectionReqOptions1TrustModeNone     CreateConnectionReqOptions1TrustMode = "none"
+	CreateConnectionReqOptions1TrustModeValidate CreateConnectionReqOptions1TrustMode = "validate"
+	CreateConnectionReqOptions1TrustModeTrust    CreateConnectionReqOptions1TrustMode = "trust"
+)
+
+// AllValues returns all CreateConnectionReqOptions1TrustMode values.
+func (CreateConnectionReqOptions1TrustMode) AllValues() []CreateConnectionReqOptions1TrustMode {
+	return []CreateConnectionReqOptions1TrustMode{
+		CreateConnectionReqOptions1TrustModeNone,
+		CreateConnectionReqOptions1TrustModeValidate,
+		CreateConnectionReqOptions1TrustModeTrust,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CreateConnectionReqOptions1TrustMode) MarshalText() ([]byte, error) {
+	switch s {
+	case CreateConnectionReqOptions1TrustModeNone:
+		return []byte(s), nil
+	case CreateConnectionReqOptions1TrustModeValidate:
+		return []byte(s), nil
+	case CreateConnectionReqOptions1TrustModeTrust:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CreateConnectionReqOptions1TrustMode) UnmarshalText(data []byte) error {
+	switch CreateConnectionReqOptions1TrustMode(data) {
+	case CreateConnectionReqOptions1TrustModeNone:
+		*s = CreateConnectionReqOptions1TrustModeNone
+		return nil
+	case CreateConnectionReqOptions1TrustModeValidate:
+		*s = CreateConnectionReqOptions1TrustModeValidate
+		return nil
+	case CreateConnectionReqOptions1TrustModeTrust:
+		*s = CreateConnectionReqOptions1TrustModeTrust
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -2040,12 +2741,41 @@ type CreateConnectionReqOptions2 struct {
 	SamlSigningCertificate OptString `json:"saml_signing_certificate"`
 	// Private key associated with the signing certificate.
 	SamlSigningPrivateKey OptString `json:"saml_signing_private_key"`
+	// Accept unsolicited sign-in requests sent to Kinde by the IdP (IdP-initiated SSO). When enabled,
+	// any sign-in request that passes this connection's connection_id also skips the Kinde sign-in
+	// screen and goes straight to the IdP. Defaults to false.
+	IsEnableIdpInitiatedSSO OptBool `json:"is_enable_idp_initiated_sso"`
 	// Users automatically join organization when using this connection.
 	IsAutoJoinOrganizationEnabled OptBool `json:"is_auto_join_organization_enabled"`
 	// Use custom domain callback URL.
 	IsUseCustomDomain OptBool `json:"is_use_custom_domain"`
-	// Trust this connection for account merging.
+	// Deprecated. Use trust_mode instead. true maps to trust_mode trust, false to none. Ignored when
+	// trust_mode is also sent. On update, a stored mode is kept unless this flag contradicts it (false
+	// clears trust, true sets trust). Echoing false does not clear validate.
+	//
+	// Deprecated: schema marks this property as deprecated.
 	IsTrusted OptBool `json:"is_trusted"`
+	// How email addresses from this connection are trusted for account merging. none never merges on
+	// email alone; validate sends a one-time code to the address before it merges with an existing user,
+	// and before it creates a new user when is_strict_mode is false; trust merges immediately. On a
+	// connection that an organization owns, trust acts as validate, because an admin of that
+	// organization can change its identity provider in the self-serve portal.
+	TrustMode OptCreateConnectionReqOptions2TrustMode `json:"trust_mode"`
+	// Allow passkeys for users of this connection. When true, users are offered passkey setup after
+	// signing in with this connection (required when the passkey policy is mandatory), and a passkey
+	// sign-in is not sent to this connection by home realm for a user who has signed in with this
+	// connection before (for a connection an organization owns, also only for its members); anyone else
+	// signs in through the connection once. A passkey sign-in does not contact the identity provider, so
+	// disabling a user there does not stop it; remove the user's passkeys in Kinde as well. Defaults to
+	// false.
+	IsPasskeyAllowed OptBool `json:"is_passkey_allowed"`
+	// Send the user's email address to the IdP as login_hint, so the IdP can skip account selection when
+	// the user is signed in to more than one account. On a sign-in that starts at Kinde, this is the
+	// email address the application sent as login_hint, and it is not sent when the user signs in with a
+	// different email address. On an IdP-initiated sign-in, it is the email address from the SAML
+	// response. It applies whether or not IdP-initiated SSO is enabled for the connection. Defaults to
+	// false.
+	IsEnableLoginHint OptBool `json:"is_enable_login_hint"`
 }
 
 // GetHomeRealmDomains returns the value of HomeRealmDomains.
@@ -2138,6 +2868,11 @@ func (s *CreateConnectionReqOptions2) GetSamlSigningPrivateKey() OptString {
 	return s.SamlSigningPrivateKey
 }
 
+// GetIsEnableIdpInitiatedSSO returns the value of IsEnableIdpInitiatedSSO.
+func (s *CreateConnectionReqOptions2) GetIsEnableIdpInitiatedSSO() OptBool {
+	return s.IsEnableIdpInitiatedSSO
+}
+
 // GetIsAutoJoinOrganizationEnabled returns the value of IsAutoJoinOrganizationEnabled.
 func (s *CreateConnectionReqOptions2) GetIsAutoJoinOrganizationEnabled() OptBool {
 	return s.IsAutoJoinOrganizationEnabled
@@ -2151,6 +2886,21 @@ func (s *CreateConnectionReqOptions2) GetIsUseCustomDomain() OptBool {
 // GetIsTrusted returns the value of IsTrusted.
 func (s *CreateConnectionReqOptions2) GetIsTrusted() OptBool {
 	return s.IsTrusted
+}
+
+// GetTrustMode returns the value of TrustMode.
+func (s *CreateConnectionReqOptions2) GetTrustMode() OptCreateConnectionReqOptions2TrustMode {
+	return s.TrustMode
+}
+
+// GetIsPasskeyAllowed returns the value of IsPasskeyAllowed.
+func (s *CreateConnectionReqOptions2) GetIsPasskeyAllowed() OptBool {
+	return s.IsPasskeyAllowed
+}
+
+// GetIsEnableLoginHint returns the value of IsEnableLoginHint.
+func (s *CreateConnectionReqOptions2) GetIsEnableLoginHint() OptBool {
+	return s.IsEnableLoginHint
 }
 
 // SetHomeRealmDomains sets the value of HomeRealmDomains.
@@ -2243,6 +2993,11 @@ func (s *CreateConnectionReqOptions2) SetSamlSigningPrivateKey(val OptString) {
 	s.SamlSigningPrivateKey = val
 }
 
+// SetIsEnableIdpInitiatedSSO sets the value of IsEnableIdpInitiatedSSO.
+func (s *CreateConnectionReqOptions2) SetIsEnableIdpInitiatedSSO(val OptBool) {
+	s.IsEnableIdpInitiatedSSO = val
+}
+
 // SetIsAutoJoinOrganizationEnabled sets the value of IsAutoJoinOrganizationEnabled.
 func (s *CreateConnectionReqOptions2) SetIsAutoJoinOrganizationEnabled(val OptBool) {
 	s.IsAutoJoinOrganizationEnabled = val
@@ -2256,6 +3011,21 @@ func (s *CreateConnectionReqOptions2) SetIsUseCustomDomain(val OptBool) {
 // SetIsTrusted sets the value of IsTrusted.
 func (s *CreateConnectionReqOptions2) SetIsTrusted(val OptBool) {
 	s.IsTrusted = val
+}
+
+// SetTrustMode sets the value of TrustMode.
+func (s *CreateConnectionReqOptions2) SetTrustMode(val OptCreateConnectionReqOptions2TrustMode) {
+	s.TrustMode = val
+}
+
+// SetIsPasskeyAllowed sets the value of IsPasskeyAllowed.
+func (s *CreateConnectionReqOptions2) SetIsPasskeyAllowed(val OptBool) {
+	s.IsPasskeyAllowed = val
+}
+
+// SetIsEnableLoginHint sets the value of IsEnableLoginHint.
+func (s *CreateConnectionReqOptions2) SetIsEnableLoginHint(val OptBool) {
+	s.IsEnableLoginHint = val
 }
 
 // Format for the Name ID used to identify users in SAML responses.
@@ -2449,10 +3219,494 @@ func (s *CreateConnectionReqOptions2SignRequestAlgorithm) UnmarshalText(data []b
 	}
 }
 
+// How email addresses from this connection are trusted for account merging. none never merges on
+// email alone; validate sends a one-time code to the address before it merges with an existing user,
+// and before it creates a new user when is_strict_mode is false; trust merges immediately. On a
+// connection that an organization owns, trust acts as validate, because an admin of that
+// organization can change its identity provider in the self-serve portal.
+type CreateConnectionReqOptions2TrustMode string
+
+const (
+	CreateConnectionReqOptions2TrustModeNone     CreateConnectionReqOptions2TrustMode = "none"
+	CreateConnectionReqOptions2TrustModeValidate CreateConnectionReqOptions2TrustMode = "validate"
+	CreateConnectionReqOptions2TrustModeTrust    CreateConnectionReqOptions2TrustMode = "trust"
+)
+
+// AllValues returns all CreateConnectionReqOptions2TrustMode values.
+func (CreateConnectionReqOptions2TrustMode) AllValues() []CreateConnectionReqOptions2TrustMode {
+	return []CreateConnectionReqOptions2TrustMode{
+		CreateConnectionReqOptions2TrustModeNone,
+		CreateConnectionReqOptions2TrustModeValidate,
+		CreateConnectionReqOptions2TrustModeTrust,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CreateConnectionReqOptions2TrustMode) MarshalText() ([]byte, error) {
+	switch s {
+	case CreateConnectionReqOptions2TrustModeNone:
+		return []byte(s), nil
+	case CreateConnectionReqOptions2TrustModeValidate:
+		return []byte(s), nil
+	case CreateConnectionReqOptions2TrustModeTrust:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CreateConnectionReqOptions2TrustMode) UnmarshalText(data []byte) error {
+	switch CreateConnectionReqOptions2TrustMode(data) {
+	case CreateConnectionReqOptions2TrustModeNone:
+		*s = CreateConnectionReqOptions2TrustModeNone
+		return nil
+	case CreateConnectionReqOptions2TrustModeValidate:
+		*s = CreateConnectionReqOptions2TrustModeValidate
+		return nil
+	case CreateConnectionReqOptions2TrustModeTrust:
+		*s = CreateConnectionReqOptions2TrustModeTrust
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Additional upstream parameters to pass to the identity provider.
 type CreateConnectionReqOptions2UpstreamParams map[string]jx.Raw
 
 func (s *CreateConnectionReqOptions2UpstreamParams) init() CreateConnectionReqOptions2UpstreamParams {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// OpenID Connect connection options (strategy oidc:custom). Kinde reads the endpoints and keys from
+// the issuer's discovery document (/.well-known/openid-configuration) when a user signs in.
+type CreateConnectionReqOptions3 struct {
+	// Client ID of the application registered with the identity provider. Required while the connection
+	// is enabled for an application or an organization.
+	ClientID OptString `json:"client_id"`
+	// Client secret of that application. Required while the connection is enabled for an application or
+	// an organization.
+	ClientSecret OptString `json:"client_secret"`
+	// The issuer of the identity provider, exactly as its OpenID configuration and ID tokens give it,
+	// for example https://example.okta.com. A discovery URL ending in /.well-known/openid-configuration
+	// is saved as the issuer it is under. Must be an HTTPS URL with no credentials, query or fragment.
+	// Required while the connection is enabled for an application or an organization.
+	Issuer OptString `json:"issuer"`
+	// Only for an issuer that serves many tenants, such as https://login.microsoftonline.
+	// com/organizations/v2.0 for a Microsoft Entra ID multi-tenant app. The IDs of the tenants whose
+	// users may sign in (the tid claim); users of any other tenant are refused, and sign-in fails until
+	// at least one is listed. Leave empty for the issuer of a single tenant. Up to 100 tenants can be
+	// listed. With more than one tenant listed, prefer trust_mode validate, because Microsoft Entra ID
+	// tokens carry no email_verified, and an admin of any listed tenant sets the email addresses of its
+	// users.
+	AllowedTenantIds []string `json:"allowed_tenant_ids"`
+	// Scopes to request. Empty requests openid, profile and email. openid is always requested.
+	Scopes []string `json:"scopes"`
+	// The ID token claim that holds the ID of the user. Defaults to sub.
+	UserIDClaim OptString `json:"user_id_claim"`
+	// The ID token claim that holds the email address of the user. When set, only this claim is read. An
+	// array claim (for example emails) gives its first address. The email_verified claim describes the
+	// standard email claim, but sign-in reads it whatever claim is set here, so with trust_mode trust,
+	// set a claim the identity provider verifies. Defaults to email.
+	EmailClaim OptString `json:"email_claim"`
+	// The ID token claim that holds the first name of the user. Defaults to given_name.
+	FirstNameClaim OptString `json:"first_name_claim"`
+	// The ID token claim that holds the last name of the user. Defaults to family_name.
+	LastNameClaim OptString `json:"last_name_claim"`
+	// The ID token claim that holds the groups of the user, read when is_retrieve_provider_user_groups
+	// is true. Defaults to groups.
+	GroupsClaim OptString `json:"groups_claim"`
+	// List of domains to limit authentication.
+	HomeRealmDomains []string `json:"home_realm_domains"`
+	// Sync user profile data with the identity provider on sign in.
+	IsSyncUserProfileOnLogin OptBool `json:"is_sync_user_profile_on_login"`
+	// Include the user's groups from the claim set in groups_claim.
+	IsRetrieveProviderUserGroups OptBool `json:"is_retrieve_provider_user_groups"`
+	// Users automatically join the organization that owns this connection when they sign in through it.
+	IsAutoJoinOrganizationEnabled OptBool `json:"is_auto_join_organization_enabled"`
+	// Create a user record in Kinde if the user signing in does not exist.
+	IsCreateMissingUser OptBool `json:"is_create_missing_user"`
+	// Deprecated - Use 'sso_button_display' instead. True maps to "show", false maps to "auto". Ignored
+	// when sso_button_display is also sent.
+	//
+	// Deprecated: schema marks this property as deprecated.
+	IsForceShowSSOButton OptBool `json:"is_force_show_sso_button"`
+	// Controls when the SSO sign-in button is shown for this connection. "auto" shows the button unless
+	// a home realm domain is set, "show" always shows it, "hide" never shows it.
+	SSOButtonDisplay OptCreateConnectionReqOptions3SSOButtonDisplay `json:"sso_button_display"`
+	// Keep users on this connection only. When false, they can also sign in with their email address
+	// without SSO. Defaults to true.
+	IsStrictMode OptBool `json:"is_strict_mode"`
+	// Additional upstream parameters to pass to the identity provider.
+	UpstreamParams OptCreateConnectionReqOptions3UpstreamParams `json:"upstream_params"`
+	// Use custom domain callback URL.
+	IsUseCustomDomain OptBool `json:"is_use_custom_domain"`
+	// Deprecated. Use trust_mode instead. true maps to trust_mode trust, false to none. Ignored when
+	// trust_mode is also sent.
+	//
+	// Deprecated: schema marks this property as deprecated.
+	IsTrusted OptBool `json:"is_trusted"`
+	// How email addresses from this connection are trusted for account merging. none never merges on
+	// email alone; validate sends a one-time code to the address before it merges with an existing user,
+	// and before it creates a new user when is_strict_mode is false; trust merges immediately, except
+	// when the ID token has email_verified false, which is then treated as validate. With more than one
+	// tenant in allowed_tenant_ids, prefer validate. trust is accepted, but an admin of any listed
+	// tenant sets the email addresses of its users, and Microsoft Entra ID tokens carry no
+	// email_verified, so trust would merge on whatever address that admin gives a user. On a connection
+	// that an organization owns, trust acts as validate, because an admin of that organization can
+	// change its identity provider in the self-serve portal.
+	TrustMode OptCreateConnectionReqOptions3TrustMode `json:"trust_mode"`
+	// Allow passkeys for users of this connection. Defaults to false.
+	IsPasskeyAllowed OptBool `json:"is_passkey_allowed"`
+}
+
+// GetClientID returns the value of ClientID.
+func (s *CreateConnectionReqOptions3) GetClientID() OptString {
+	return s.ClientID
+}
+
+// GetClientSecret returns the value of ClientSecret.
+func (s *CreateConnectionReqOptions3) GetClientSecret() OptString {
+	return s.ClientSecret
+}
+
+// GetIssuer returns the value of Issuer.
+func (s *CreateConnectionReqOptions3) GetIssuer() OptString {
+	return s.Issuer
+}
+
+// GetAllowedTenantIds returns the value of AllowedTenantIds.
+func (s *CreateConnectionReqOptions3) GetAllowedTenantIds() []string {
+	return s.AllowedTenantIds
+}
+
+// GetScopes returns the value of Scopes.
+func (s *CreateConnectionReqOptions3) GetScopes() []string {
+	return s.Scopes
+}
+
+// GetUserIDClaim returns the value of UserIDClaim.
+func (s *CreateConnectionReqOptions3) GetUserIDClaim() OptString {
+	return s.UserIDClaim
+}
+
+// GetEmailClaim returns the value of EmailClaim.
+func (s *CreateConnectionReqOptions3) GetEmailClaim() OptString {
+	return s.EmailClaim
+}
+
+// GetFirstNameClaim returns the value of FirstNameClaim.
+func (s *CreateConnectionReqOptions3) GetFirstNameClaim() OptString {
+	return s.FirstNameClaim
+}
+
+// GetLastNameClaim returns the value of LastNameClaim.
+func (s *CreateConnectionReqOptions3) GetLastNameClaim() OptString {
+	return s.LastNameClaim
+}
+
+// GetGroupsClaim returns the value of GroupsClaim.
+func (s *CreateConnectionReqOptions3) GetGroupsClaim() OptString {
+	return s.GroupsClaim
+}
+
+// GetHomeRealmDomains returns the value of HomeRealmDomains.
+func (s *CreateConnectionReqOptions3) GetHomeRealmDomains() []string {
+	return s.HomeRealmDomains
+}
+
+// GetIsSyncUserProfileOnLogin returns the value of IsSyncUserProfileOnLogin.
+func (s *CreateConnectionReqOptions3) GetIsSyncUserProfileOnLogin() OptBool {
+	return s.IsSyncUserProfileOnLogin
+}
+
+// GetIsRetrieveProviderUserGroups returns the value of IsRetrieveProviderUserGroups.
+func (s *CreateConnectionReqOptions3) GetIsRetrieveProviderUserGroups() OptBool {
+	return s.IsRetrieveProviderUserGroups
+}
+
+// GetIsAutoJoinOrganizationEnabled returns the value of IsAutoJoinOrganizationEnabled.
+func (s *CreateConnectionReqOptions3) GetIsAutoJoinOrganizationEnabled() OptBool {
+	return s.IsAutoJoinOrganizationEnabled
+}
+
+// GetIsCreateMissingUser returns the value of IsCreateMissingUser.
+func (s *CreateConnectionReqOptions3) GetIsCreateMissingUser() OptBool {
+	return s.IsCreateMissingUser
+}
+
+// GetIsForceShowSSOButton returns the value of IsForceShowSSOButton.
+func (s *CreateConnectionReqOptions3) GetIsForceShowSSOButton() OptBool {
+	return s.IsForceShowSSOButton
+}
+
+// GetSSOButtonDisplay returns the value of SSOButtonDisplay.
+func (s *CreateConnectionReqOptions3) GetSSOButtonDisplay() OptCreateConnectionReqOptions3SSOButtonDisplay {
+	return s.SSOButtonDisplay
+}
+
+// GetIsStrictMode returns the value of IsStrictMode.
+func (s *CreateConnectionReqOptions3) GetIsStrictMode() OptBool {
+	return s.IsStrictMode
+}
+
+// GetUpstreamParams returns the value of UpstreamParams.
+func (s *CreateConnectionReqOptions3) GetUpstreamParams() OptCreateConnectionReqOptions3UpstreamParams {
+	return s.UpstreamParams
+}
+
+// GetIsUseCustomDomain returns the value of IsUseCustomDomain.
+func (s *CreateConnectionReqOptions3) GetIsUseCustomDomain() OptBool {
+	return s.IsUseCustomDomain
+}
+
+// GetIsTrusted returns the value of IsTrusted.
+func (s *CreateConnectionReqOptions3) GetIsTrusted() OptBool {
+	return s.IsTrusted
+}
+
+// GetTrustMode returns the value of TrustMode.
+func (s *CreateConnectionReqOptions3) GetTrustMode() OptCreateConnectionReqOptions3TrustMode {
+	return s.TrustMode
+}
+
+// GetIsPasskeyAllowed returns the value of IsPasskeyAllowed.
+func (s *CreateConnectionReqOptions3) GetIsPasskeyAllowed() OptBool {
+	return s.IsPasskeyAllowed
+}
+
+// SetClientID sets the value of ClientID.
+func (s *CreateConnectionReqOptions3) SetClientID(val OptString) {
+	s.ClientID = val
+}
+
+// SetClientSecret sets the value of ClientSecret.
+func (s *CreateConnectionReqOptions3) SetClientSecret(val OptString) {
+	s.ClientSecret = val
+}
+
+// SetIssuer sets the value of Issuer.
+func (s *CreateConnectionReqOptions3) SetIssuer(val OptString) {
+	s.Issuer = val
+}
+
+// SetAllowedTenantIds sets the value of AllowedTenantIds.
+func (s *CreateConnectionReqOptions3) SetAllowedTenantIds(val []string) {
+	s.AllowedTenantIds = val
+}
+
+// SetScopes sets the value of Scopes.
+func (s *CreateConnectionReqOptions3) SetScopes(val []string) {
+	s.Scopes = val
+}
+
+// SetUserIDClaim sets the value of UserIDClaim.
+func (s *CreateConnectionReqOptions3) SetUserIDClaim(val OptString) {
+	s.UserIDClaim = val
+}
+
+// SetEmailClaim sets the value of EmailClaim.
+func (s *CreateConnectionReqOptions3) SetEmailClaim(val OptString) {
+	s.EmailClaim = val
+}
+
+// SetFirstNameClaim sets the value of FirstNameClaim.
+func (s *CreateConnectionReqOptions3) SetFirstNameClaim(val OptString) {
+	s.FirstNameClaim = val
+}
+
+// SetLastNameClaim sets the value of LastNameClaim.
+func (s *CreateConnectionReqOptions3) SetLastNameClaim(val OptString) {
+	s.LastNameClaim = val
+}
+
+// SetGroupsClaim sets the value of GroupsClaim.
+func (s *CreateConnectionReqOptions3) SetGroupsClaim(val OptString) {
+	s.GroupsClaim = val
+}
+
+// SetHomeRealmDomains sets the value of HomeRealmDomains.
+func (s *CreateConnectionReqOptions3) SetHomeRealmDomains(val []string) {
+	s.HomeRealmDomains = val
+}
+
+// SetIsSyncUserProfileOnLogin sets the value of IsSyncUserProfileOnLogin.
+func (s *CreateConnectionReqOptions3) SetIsSyncUserProfileOnLogin(val OptBool) {
+	s.IsSyncUserProfileOnLogin = val
+}
+
+// SetIsRetrieveProviderUserGroups sets the value of IsRetrieveProviderUserGroups.
+func (s *CreateConnectionReqOptions3) SetIsRetrieveProviderUserGroups(val OptBool) {
+	s.IsRetrieveProviderUserGroups = val
+}
+
+// SetIsAutoJoinOrganizationEnabled sets the value of IsAutoJoinOrganizationEnabled.
+func (s *CreateConnectionReqOptions3) SetIsAutoJoinOrganizationEnabled(val OptBool) {
+	s.IsAutoJoinOrganizationEnabled = val
+}
+
+// SetIsCreateMissingUser sets the value of IsCreateMissingUser.
+func (s *CreateConnectionReqOptions3) SetIsCreateMissingUser(val OptBool) {
+	s.IsCreateMissingUser = val
+}
+
+// SetIsForceShowSSOButton sets the value of IsForceShowSSOButton.
+func (s *CreateConnectionReqOptions3) SetIsForceShowSSOButton(val OptBool) {
+	s.IsForceShowSSOButton = val
+}
+
+// SetSSOButtonDisplay sets the value of SSOButtonDisplay.
+func (s *CreateConnectionReqOptions3) SetSSOButtonDisplay(val OptCreateConnectionReqOptions3SSOButtonDisplay) {
+	s.SSOButtonDisplay = val
+}
+
+// SetIsStrictMode sets the value of IsStrictMode.
+func (s *CreateConnectionReqOptions3) SetIsStrictMode(val OptBool) {
+	s.IsStrictMode = val
+}
+
+// SetUpstreamParams sets the value of UpstreamParams.
+func (s *CreateConnectionReqOptions3) SetUpstreamParams(val OptCreateConnectionReqOptions3UpstreamParams) {
+	s.UpstreamParams = val
+}
+
+// SetIsUseCustomDomain sets the value of IsUseCustomDomain.
+func (s *CreateConnectionReqOptions3) SetIsUseCustomDomain(val OptBool) {
+	s.IsUseCustomDomain = val
+}
+
+// SetIsTrusted sets the value of IsTrusted.
+func (s *CreateConnectionReqOptions3) SetIsTrusted(val OptBool) {
+	s.IsTrusted = val
+}
+
+// SetTrustMode sets the value of TrustMode.
+func (s *CreateConnectionReqOptions3) SetTrustMode(val OptCreateConnectionReqOptions3TrustMode) {
+	s.TrustMode = val
+}
+
+// SetIsPasskeyAllowed sets the value of IsPasskeyAllowed.
+func (s *CreateConnectionReqOptions3) SetIsPasskeyAllowed(val OptBool) {
+	s.IsPasskeyAllowed = val
+}
+
+// Controls when the SSO sign-in button is shown for this connection. "auto" shows the button unless
+// a home realm domain is set, "show" always shows it, "hide" never shows it.
+type CreateConnectionReqOptions3SSOButtonDisplay string
+
+const (
+	CreateConnectionReqOptions3SSOButtonDisplayAuto CreateConnectionReqOptions3SSOButtonDisplay = "auto"
+	CreateConnectionReqOptions3SSOButtonDisplayShow CreateConnectionReqOptions3SSOButtonDisplay = "show"
+	CreateConnectionReqOptions3SSOButtonDisplayHide CreateConnectionReqOptions3SSOButtonDisplay = "hide"
+)
+
+// AllValues returns all CreateConnectionReqOptions3SSOButtonDisplay values.
+func (CreateConnectionReqOptions3SSOButtonDisplay) AllValues() []CreateConnectionReqOptions3SSOButtonDisplay {
+	return []CreateConnectionReqOptions3SSOButtonDisplay{
+		CreateConnectionReqOptions3SSOButtonDisplayAuto,
+		CreateConnectionReqOptions3SSOButtonDisplayShow,
+		CreateConnectionReqOptions3SSOButtonDisplayHide,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CreateConnectionReqOptions3SSOButtonDisplay) MarshalText() ([]byte, error) {
+	switch s {
+	case CreateConnectionReqOptions3SSOButtonDisplayAuto:
+		return []byte(s), nil
+	case CreateConnectionReqOptions3SSOButtonDisplayShow:
+		return []byte(s), nil
+	case CreateConnectionReqOptions3SSOButtonDisplayHide:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CreateConnectionReqOptions3SSOButtonDisplay) UnmarshalText(data []byte) error {
+	switch CreateConnectionReqOptions3SSOButtonDisplay(data) {
+	case CreateConnectionReqOptions3SSOButtonDisplayAuto:
+		*s = CreateConnectionReqOptions3SSOButtonDisplayAuto
+		return nil
+	case CreateConnectionReqOptions3SSOButtonDisplayShow:
+		*s = CreateConnectionReqOptions3SSOButtonDisplayShow
+		return nil
+	case CreateConnectionReqOptions3SSOButtonDisplayHide:
+		*s = CreateConnectionReqOptions3SSOButtonDisplayHide
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How email addresses from this connection are trusted for account merging. none never merges on
+// email alone; validate sends a one-time code to the address before it merges with an existing user,
+// and before it creates a new user when is_strict_mode is false; trust merges immediately, except
+// when the ID token has email_verified false, which is then treated as validate. With more than one
+// tenant in allowed_tenant_ids, prefer validate. trust is accepted, but an admin of any listed
+// tenant sets the email addresses of its users, and Microsoft Entra ID tokens carry no
+// email_verified, so trust would merge on whatever address that admin gives a user. On a connection
+// that an organization owns, trust acts as validate, because an admin of that organization can
+// change its identity provider in the self-serve portal.
+type CreateConnectionReqOptions3TrustMode string
+
+const (
+	CreateConnectionReqOptions3TrustModeNone     CreateConnectionReqOptions3TrustMode = "none"
+	CreateConnectionReqOptions3TrustModeValidate CreateConnectionReqOptions3TrustMode = "validate"
+	CreateConnectionReqOptions3TrustModeTrust    CreateConnectionReqOptions3TrustMode = "trust"
+)
+
+// AllValues returns all CreateConnectionReqOptions3TrustMode values.
+func (CreateConnectionReqOptions3TrustMode) AllValues() []CreateConnectionReqOptions3TrustMode {
+	return []CreateConnectionReqOptions3TrustMode{
+		CreateConnectionReqOptions3TrustModeNone,
+		CreateConnectionReqOptions3TrustModeValidate,
+		CreateConnectionReqOptions3TrustModeTrust,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CreateConnectionReqOptions3TrustMode) MarshalText() ([]byte, error) {
+	switch s {
+	case CreateConnectionReqOptions3TrustModeNone:
+		return []byte(s), nil
+	case CreateConnectionReqOptions3TrustModeValidate:
+		return []byte(s), nil
+	case CreateConnectionReqOptions3TrustModeTrust:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CreateConnectionReqOptions3TrustMode) UnmarshalText(data []byte) error {
+	switch CreateConnectionReqOptions3TrustMode(data) {
+	case CreateConnectionReqOptions3TrustModeNone:
+		*s = CreateConnectionReqOptions3TrustModeNone
+		return nil
+	case CreateConnectionReqOptions3TrustModeValidate:
+		*s = CreateConnectionReqOptions3TrustModeValidate
+		return nil
+	case CreateConnectionReqOptions3TrustModeTrust:
+		*s = CreateConnectionReqOptions3TrustModeTrust
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Additional upstream parameters to pass to the identity provider.
+type CreateConnectionReqOptions3UpstreamParams map[string]jx.Raw
+
+func (s *CreateConnectionReqOptions3UpstreamParams) init() CreateConnectionReqOptions3UpstreamParams {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -2487,6 +3741,7 @@ const (
 	CreateConnectionReqStrategySamlMicrosoft   CreateConnectionReqStrategy = "saml:microsoft"
 	CreateConnectionReqStrategySamlGoogle      CreateConnectionReqStrategy = "saml:google"
 	CreateConnectionReqStrategyWsfedAzureAd    CreateConnectionReqStrategy = "wsfed:azure_ad"
+	CreateConnectionReqStrategyOidcCustom      CreateConnectionReqStrategy = "oidc:custom"
 )
 
 // AllValues returns all CreateConnectionReqStrategy values.
@@ -2514,6 +3769,7 @@ func (CreateConnectionReqStrategy) AllValues() []CreateConnectionReqStrategy {
 		CreateConnectionReqStrategySamlMicrosoft,
 		CreateConnectionReqStrategySamlGoogle,
 		CreateConnectionReqStrategyWsfedAzureAd,
+		CreateConnectionReqStrategyOidcCustom,
 	}
 }
 
@@ -2563,6 +3819,8 @@ func (s CreateConnectionReqStrategy) MarshalText() ([]byte, error) {
 	case CreateConnectionReqStrategySamlGoogle:
 		return []byte(s), nil
 	case CreateConnectionReqStrategyWsfedAzureAd:
+		return []byte(s), nil
+	case CreateConnectionReqStrategyOidcCustom:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -2637,6 +3895,9 @@ func (s *CreateConnectionReqStrategy) UnmarshalText(data []byte) error {
 		return nil
 	case CreateConnectionReqStrategyWsfedAzureAd:
 		*s = CreateConnectionReqStrategyWsfedAzureAd
+		return nil
+	case CreateConnectionReqStrategyOidcCustom:
+		*s = CreateConnectionReqStrategyOidcCustom
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -2726,6 +3987,12 @@ type CreateDirectoryReq struct {
 	// The enterprise connection ID to associate with this directory for SCIM-provisioned users.
 	// Required when the organization has multiple enabled enterprise connections.
 	EnterpriseConnectionID OptString `json:"enterprise_connection_id"`
+	// Whether the directory is enforced as soon as it is created. Defaults to false:
+	// the directory starts disabled, so you can sync users and groups from your
+	// identity provider first and enable it with the update endpoint when you are
+	// ready. While disabled, the identity provider can provision as normal, but the
+	// organization is not managed by directory sync. Send true to enforce it at once.
+	IsEnabled OptBool `json:"is_enabled"`
 }
 
 // GetOrgCode returns the value of OrgCode.
@@ -2748,6 +4015,11 @@ func (s *CreateDirectoryReq) GetEnterpriseConnectionID() OptString {
 	return s.EnterpriseConnectionID
 }
 
+// GetIsEnabled returns the value of IsEnabled.
+func (s *CreateDirectoryReq) GetIsEnabled() OptBool {
+	return s.IsEnabled
+}
+
 // SetOrgCode sets the value of OrgCode.
 func (s *CreateDirectoryReq) SetOrgCode(val string) {
 	s.OrgCode = val
@@ -2766,6 +4038,11 @@ func (s *CreateDirectoryReq) SetProviderCode(val OptCreateDirectoryReqProviderCo
 // SetEnterpriseConnectionID sets the value of EnterpriseConnectionID.
 func (s *CreateDirectoryReq) SetEnterpriseConnectionID(val OptString) {
 	s.EnterpriseConnectionID = val
+}
+
+// SetIsEnabled sets the value of IsEnabled.
+func (s *CreateDirectoryReq) SetIsEnabled(val OptBool) {
+	s.IsEnabled = val
 }
 
 // The SCIM provider code to use for this directory. When omitted, the provider
@@ -2867,8 +4144,8 @@ type CreateDirectoryResponse struct {
 	// Response code.
 	Code OptString `json:"code"`
 	// Response message.
-	Message   OptString    `json:"message"`
-	Directory OptDirectory `json:"directory"`
+	Message   OptString                   `json:"message"`
+	Directory OptDirectoryWithSecretToken `json:"directory"`
 }
 
 // GetCode returns the value of Code.
@@ -2882,7 +4159,7 @@ func (s *CreateDirectoryResponse) GetMessage() OptString {
 }
 
 // GetDirectory returns the value of Directory.
-func (s *CreateDirectoryResponse) GetDirectory() OptDirectory {
+func (s *CreateDirectoryResponse) GetDirectory() OptDirectoryWithSecretToken {
 	return s.Directory
 }
 
@@ -2897,7 +4174,7 @@ func (s *CreateDirectoryResponse) SetMessage(val OptString) {
 }
 
 // SetDirectory sets the value of Directory.
-func (s *CreateDirectoryResponse) SetDirectory(val OptDirectory) {
+func (s *CreateDirectoryResponse) SetDirectory(val OptDirectoryWithSecretToken) {
 	s.Directory = val
 }
 
@@ -3265,11 +4542,18 @@ type CreateMeterUsageRecordReq struct {
 	CustomerAgreementID string `json:"customer_agreement_id"`
 	// The code of the feature within the agreement against which to record usage.
 	BillingFeatureCode string `json:"billing_feature_code"`
-	// The value of usage to record.
-	MeterValue string `json:"meter_value"`
-	// The date and time the usage needs to be recorded for (defaults to current date/time).
+	// The value of usage to record. Must be greater than zero. For absolute this becomes the new running
+	// total. For delta this is added to the last calculated running total.
+	MeterValue int `json:"meter_value"`
+	// When this event happened. Defaults to the current date and time. Stored on the record and, for
+	// plan-metered entitlements, sent to the billing provider. Not used to choose a billing cycle, to
+	// order this record against earlier ones, or to calculate the running total. A timestamp in the past
+	// still replaces (absolute) or adds to (delta) the last calculated total.
 	MeterUsageTimestamp OptDateTime `json:"meter_usage_timestamp"`
-	// Absolutes overrides the current usage.
+	// How this record updates the running total. `absolute` replaces the last calculated total with
+	// `meter_value`. `delta` adds `meter_value` to the last calculated total. The caller is responsible
+	// for sending the correct type. See the operation description for which total is updated (current
+	// billing cycle vs never-expires lifetime).
 	MeterTypeCode OptCreateMeterUsageRecordReqMeterTypeCode `json:"meter_type_code"`
 }
 
@@ -3284,7 +4568,7 @@ func (s *CreateMeterUsageRecordReq) GetBillingFeatureCode() string {
 }
 
 // GetMeterValue returns the value of MeterValue.
-func (s *CreateMeterUsageRecordReq) GetMeterValue() string {
+func (s *CreateMeterUsageRecordReq) GetMeterValue() int {
 	return s.MeterValue
 }
 
@@ -3309,7 +4593,7 @@ func (s *CreateMeterUsageRecordReq) SetBillingFeatureCode(val string) {
 }
 
 // SetMeterValue sets the value of MeterValue.
-func (s *CreateMeterUsageRecordReq) SetMeterValue(val string) {
+func (s *CreateMeterUsageRecordReq) SetMeterValue(val int) {
 	s.MeterValue = val
 }
 
@@ -3323,7 +4607,10 @@ func (s *CreateMeterUsageRecordReq) SetMeterTypeCode(val OptCreateMeterUsageReco
 	s.MeterTypeCode = val
 }
 
-// Absolutes overrides the current usage.
+// How this record updates the running total. `absolute` replaces the last calculated total with
+// `meter_value`. `delta` adds `meter_value` to the last calculated total. The caller is responsible
+// for sending the correct type. See the operation description for which total is updated (current
+// billing cycle vs never-expires lifetime).
 type CreateMeterUsageRecordReqMeterTypeCode string
 
 const (
@@ -3371,6 +4658,24 @@ type CreateMeterUsageRecordResponse struct {
 	Message OptString `json:"message"`
 	// Response code.
 	Code OptString `json:"code"`
+	// The friendly id of the created meter usage record.
+	ID OptString `json:"id"`
+	// Units currently granted for this agreement and feature. For one-time features this is the sum of
+	// current paid purchases. For plan-metered entitlements this is the entitlement or plan limit.
+	// Omitted when there is no current grant, and when the grant is unlimited (any current one-time
+	// purchase has a null unit grant, or the entitlement has no numeric cap). An unlimited one-time
+	// grant still returns expiration_policy_code.
+	UnitsGranted OptInt `json:"units_granted"`
+	// Expiration policy of the latest current one-time purchase of this feature. Omitted for
+	// plan-metered entitlements and when there is no current one-time grant.
+	ExpirationPolicyCode OptCreateMeterUsageRecordResponseExpirationPolicyCode `json:"expiration_policy_code"`
+	// Usage against the current grant after this record is included. For end_of_current_billing_cycle
+	// one-time features and plan-metered entitlements this is the current billing cycle running total
+	// (resets each cycle). For none it is the ingest-order lifetime total for this agreement and feature,
+	//  including records reported before the first paid purchase. Absolute replaces that total; delta
+	// adds to it. meter_usage_timestamp does not change the arithmetic. Omitted when there is no current
+	// grant.
+	CurrentUsage OptInt `json:"current_usage"`
 }
 
 // GetMessage returns the value of Message.
@@ -3383,6 +4688,26 @@ func (s *CreateMeterUsageRecordResponse) GetCode() OptString {
 	return s.Code
 }
 
+// GetID returns the value of ID.
+func (s *CreateMeterUsageRecordResponse) GetID() OptString {
+	return s.ID
+}
+
+// GetUnitsGranted returns the value of UnitsGranted.
+func (s *CreateMeterUsageRecordResponse) GetUnitsGranted() OptInt {
+	return s.UnitsGranted
+}
+
+// GetExpirationPolicyCode returns the value of ExpirationPolicyCode.
+func (s *CreateMeterUsageRecordResponse) GetExpirationPolicyCode() OptCreateMeterUsageRecordResponseExpirationPolicyCode {
+	return s.ExpirationPolicyCode
+}
+
+// GetCurrentUsage returns the value of CurrentUsage.
+func (s *CreateMeterUsageRecordResponse) GetCurrentUsage() OptInt {
+	return s.CurrentUsage
+}
+
 // SetMessage sets the value of Message.
 func (s *CreateMeterUsageRecordResponse) SetMessage(val OptString) {
 	s.Message = val
@@ -3393,7 +4718,70 @@ func (s *CreateMeterUsageRecordResponse) SetCode(val OptString) {
 	s.Code = val
 }
 
+// SetID sets the value of ID.
+func (s *CreateMeterUsageRecordResponse) SetID(val OptString) {
+	s.ID = val
+}
+
+// SetUnitsGranted sets the value of UnitsGranted.
+func (s *CreateMeterUsageRecordResponse) SetUnitsGranted(val OptInt) {
+	s.UnitsGranted = val
+}
+
+// SetExpirationPolicyCode sets the value of ExpirationPolicyCode.
+func (s *CreateMeterUsageRecordResponse) SetExpirationPolicyCode(val OptCreateMeterUsageRecordResponseExpirationPolicyCode) {
+	s.ExpirationPolicyCode = val
+}
+
+// SetCurrentUsage sets the value of CurrentUsage.
+func (s *CreateMeterUsageRecordResponse) SetCurrentUsage(val OptInt) {
+	s.CurrentUsage = val
+}
+
 func (*CreateMeterUsageRecordResponse) createMeterUsageRecordRes() {}
+
+// Expiration policy of the latest current one-time purchase of this feature. Omitted for
+// plan-metered entitlements and when there is no current one-time grant.
+type CreateMeterUsageRecordResponseExpirationPolicyCode string
+
+const (
+	CreateMeterUsageRecordResponseExpirationPolicyCodeNone                     CreateMeterUsageRecordResponseExpirationPolicyCode = "none"
+	CreateMeterUsageRecordResponseExpirationPolicyCodeEndOfCurrentBillingCycle CreateMeterUsageRecordResponseExpirationPolicyCode = "end_of_current_billing_cycle"
+)
+
+// AllValues returns all CreateMeterUsageRecordResponseExpirationPolicyCode values.
+func (CreateMeterUsageRecordResponseExpirationPolicyCode) AllValues() []CreateMeterUsageRecordResponseExpirationPolicyCode {
+	return []CreateMeterUsageRecordResponseExpirationPolicyCode{
+		CreateMeterUsageRecordResponseExpirationPolicyCodeNone,
+		CreateMeterUsageRecordResponseExpirationPolicyCodeEndOfCurrentBillingCycle,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CreateMeterUsageRecordResponseExpirationPolicyCode) MarshalText() ([]byte, error) {
+	switch s {
+	case CreateMeterUsageRecordResponseExpirationPolicyCodeNone:
+		return []byte(s), nil
+	case CreateMeterUsageRecordResponseExpirationPolicyCodeEndOfCurrentBillingCycle:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CreateMeterUsageRecordResponseExpirationPolicyCode) UnmarshalText(data []byte) error {
+	switch CreateMeterUsageRecordResponseExpirationPolicyCode(data) {
+	case CreateMeterUsageRecordResponseExpirationPolicyCodeNone:
+		*s = CreateMeterUsageRecordResponseExpirationPolicyCodeNone
+		return nil
+	case CreateMeterUsageRecordResponseExpirationPolicyCodeEndOfCurrentBillingCycle:
+		*s = CreateMeterUsageRecordResponseExpirationPolicyCodeEndOfCurrentBillingCycle
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 type CreateMeterUsageRecordTooManyRequests ErrorResponse
 
@@ -3696,6 +5084,56 @@ func (s *CreateOrganizationInviteResponseInviteRolesItem) SetName(val OptString)
 type CreateOrganizationInviteTooManyRequests ErrorResponse
 
 func (*CreateOrganizationInviteTooManyRequests) createOrganizationInviteRes() {}
+
+// CreateOrganizationPermissionForbidden is response for CreateOrganizationPermission operation.
+type CreateOrganizationPermissionForbidden struct{}
+
+func (*CreateOrganizationPermissionForbidden) createOrganizationPermissionRes() {}
+
+type CreateOrganizationPermissionReq struct {
+	// The permission's name (at most 64 characters).
+	Name string `json:"name"`
+	// The permission's description (at most 255 characters).
+	Description OptString `json:"description"`
+	// The permission identifier to use in code (at most 64 characters). Unique within the organization,
+	// and never the same as a business-wide permission's key.
+	Key string `json:"key"`
+}
+
+// GetName returns the value of Name.
+func (s *CreateOrganizationPermissionReq) GetName() string {
+	return s.Name
+}
+
+// GetDescription returns the value of Description.
+func (s *CreateOrganizationPermissionReq) GetDescription() OptString {
+	return s.Description
+}
+
+// GetKey returns the value of Key.
+func (s *CreateOrganizationPermissionReq) GetKey() string {
+	return s.Key
+}
+
+// SetName sets the value of Name.
+func (s *CreateOrganizationPermissionReq) SetName(val string) {
+	s.Name = val
+}
+
+// SetDescription sets the value of Description.
+func (s *CreateOrganizationPermissionReq) SetDescription(val OptString) {
+	s.Description = val
+}
+
+// SetKey sets the value of Key.
+func (s *CreateOrganizationPermissionReq) SetKey(val string) {
+	s.Key = val
+}
+
+// CreateOrganizationPermissionTooManyRequests is response for CreateOrganizationPermission operation.
+type CreateOrganizationPermissionTooManyRequests struct{}
+
+func (*CreateOrganizationPermissionTooManyRequests) createOrganizationPermissionRes() {}
 
 type CreateOrganizationReq struct {
 	// The organization's name.
@@ -4053,6 +5491,15 @@ type CreateOrganizationResponseOrganization struct {
 	Code OptString `json:"code"`
 	// The billing customer id if the organization was created with the is_create_billing_customer as true.
 	BillingCustomerID OptString `json:"billing_customer_id"`
+	// The billing agreement id if the organization was created with is_create_billing_customer as true.
+	AgreementID OptString `json:"agreement_id"`
+	// The published version number assigned with that agreement.
+	PlanVersion OptNilInt `json:"plan_version"`
+	// The published version's code. This can differ from billing_plan_code on the request after a draft
+	// edit.
+	PlanCode OptNilString `json:"plan_code"`
+	// The published version's name. A draft rename is not returned.
+	PlanName OptNilString `json:"plan_name"`
 }
 
 // GetCode returns the value of Code.
@@ -4065,6 +5512,26 @@ func (s *CreateOrganizationResponseOrganization) GetBillingCustomerID() OptStrin
 	return s.BillingCustomerID
 }
 
+// GetAgreementID returns the value of AgreementID.
+func (s *CreateOrganizationResponseOrganization) GetAgreementID() OptString {
+	return s.AgreementID
+}
+
+// GetPlanVersion returns the value of PlanVersion.
+func (s *CreateOrganizationResponseOrganization) GetPlanVersion() OptNilInt {
+	return s.PlanVersion
+}
+
+// GetPlanCode returns the value of PlanCode.
+func (s *CreateOrganizationResponseOrganization) GetPlanCode() OptNilString {
+	return s.PlanCode
+}
+
+// GetPlanName returns the value of PlanName.
+func (s *CreateOrganizationResponseOrganization) GetPlanName() OptNilString {
+	return s.PlanName
+}
+
 // SetCode sets the value of Code.
 func (s *CreateOrganizationResponseOrganization) SetCode(val OptString) {
 	s.Code = val
@@ -4074,6 +5541,89 @@ func (s *CreateOrganizationResponseOrganization) SetCode(val OptString) {
 func (s *CreateOrganizationResponseOrganization) SetBillingCustomerID(val OptString) {
 	s.BillingCustomerID = val
 }
+
+// SetAgreementID sets the value of AgreementID.
+func (s *CreateOrganizationResponseOrganization) SetAgreementID(val OptString) {
+	s.AgreementID = val
+}
+
+// SetPlanVersion sets the value of PlanVersion.
+func (s *CreateOrganizationResponseOrganization) SetPlanVersion(val OptNilInt) {
+	s.PlanVersion = val
+}
+
+// SetPlanCode sets the value of PlanCode.
+func (s *CreateOrganizationResponseOrganization) SetPlanCode(val OptNilString) {
+	s.PlanCode = val
+}
+
+// SetPlanName sets the value of PlanName.
+func (s *CreateOrganizationResponseOrganization) SetPlanName(val OptNilString) {
+	s.PlanName = val
+}
+
+// CreateOrganizationRoleForbidden is response for CreateOrganizationRole operation.
+type CreateOrganizationRoleForbidden struct{}
+
+func (*CreateOrganizationRoleForbidden) createOrganizationRoleRes() {}
+
+type CreateOrganizationRoleReq struct {
+	// The role's name.
+	Name string `json:"name"`
+	// The role's description.
+	Description OptString `json:"description"`
+	// The role identifier to use in code. Unique within the organization, and never the same as a
+	// business-wide role's key.
+	Key string `json:"key"`
+	// The IDs of the permissions the role grants. Only business-wide permissions marked
+	// `is_organization_role_assignable`, and the organization's own permissions, can be used.
+	Permissions []string `json:"permissions"`
+}
+
+// GetName returns the value of Name.
+func (s *CreateOrganizationRoleReq) GetName() string {
+	return s.Name
+}
+
+// GetDescription returns the value of Description.
+func (s *CreateOrganizationRoleReq) GetDescription() OptString {
+	return s.Description
+}
+
+// GetKey returns the value of Key.
+func (s *CreateOrganizationRoleReq) GetKey() string {
+	return s.Key
+}
+
+// GetPermissions returns the value of Permissions.
+func (s *CreateOrganizationRoleReq) GetPermissions() []string {
+	return s.Permissions
+}
+
+// SetName sets the value of Name.
+func (s *CreateOrganizationRoleReq) SetName(val string) {
+	s.Name = val
+}
+
+// SetDescription sets the value of Description.
+func (s *CreateOrganizationRoleReq) SetDescription(val OptString) {
+	s.Description = val
+}
+
+// SetKey sets the value of Key.
+func (s *CreateOrganizationRoleReq) SetKey(val string) {
+	s.Key = val
+}
+
+// SetPermissions sets the value of Permissions.
+func (s *CreateOrganizationRoleReq) SetPermissions(val []string) {
+	s.Permissions = val
+}
+
+// CreateOrganizationRoleTooManyRequests is response for CreateOrganizationRole operation.
+type CreateOrganizationRoleTooManyRequests struct{}
+
+func (*CreateOrganizationRoleTooManyRequests) createOrganizationRoleRes() {}
 
 type CreateOrganizationTooManyRequests ErrorResponse
 
@@ -4144,6 +5694,10 @@ type CreatePermissionReq struct {
 	Description OptString `json:"description"`
 	// The permission identifier to use in code.
 	Key OptString `json:"key"`
+	// Whether organizations can put this permission into roles of their own (organization-managed roles,
+	// Scale plan). Turning this off removes the permission from every organization-managed role that
+	// holds it.
+	IsOrganizationRoleAssignable OptBool `json:"is_organization_role_assignable"`
 }
 
 // GetName returns the value of Name.
@@ -4161,6 +5715,11 @@ func (s *CreatePermissionReq) GetKey() OptString {
 	return s.Key
 }
 
+// GetIsOrganizationRoleAssignable returns the value of IsOrganizationRoleAssignable.
+func (s *CreatePermissionReq) GetIsOrganizationRoleAssignable() OptBool {
+	return s.IsOrganizationRoleAssignable
+}
+
 // SetName sets the value of Name.
 func (s *CreatePermissionReq) SetName(val OptString) {
 	s.Name = val
@@ -4174,6 +5733,11 @@ func (s *CreatePermissionReq) SetDescription(val OptString) {
 // SetKey sets the value of Key.
 func (s *CreatePermissionReq) SetKey(val OptString) {
 	s.Key = val
+}
+
+// SetIsOrganizationRoleAssignable sets the value of IsOrganizationRoleAssignable.
+func (s *CreatePermissionReq) SetIsOrganizationRoleAssignable(val OptBool) {
+	s.IsOrganizationRoleAssignable = val
 }
 
 // CreatePermissionTooManyRequests is response for CreatePermission operation.
@@ -4328,6 +5892,7 @@ type CreatePropertyReqType string
 const (
 	CreatePropertyReqTypeSingleLineText CreatePropertyReqType = "single_line_text"
 	CreatePropertyReqTypeMultiLineText  CreatePropertyReqType = "multi_line_text"
+	CreatePropertyReqTypeBoolean        CreatePropertyReqType = "boolean"
 )
 
 // AllValues returns all CreatePropertyReqType values.
@@ -4335,6 +5900,7 @@ func (CreatePropertyReqType) AllValues() []CreatePropertyReqType {
 	return []CreatePropertyReqType{
 		CreatePropertyReqTypeSingleLineText,
 		CreatePropertyReqTypeMultiLineText,
+		CreatePropertyReqTypeBoolean,
 	}
 }
 
@@ -4344,6 +5910,8 @@ func (s CreatePropertyReqType) MarshalText() ([]byte, error) {
 	case CreatePropertyReqTypeSingleLineText:
 		return []byte(s), nil
 	case CreatePropertyReqTypeMultiLineText:
+		return []byte(s), nil
+	case CreatePropertyReqTypeBoolean:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -4358,6 +5926,9 @@ func (s *CreatePropertyReqType) UnmarshalText(data []byte) error {
 		return nil
 	case CreatePropertyReqTypeMultiLineText:
 		*s = CreatePropertyReqTypeMultiLineText
+		return nil
+	case CreatePropertyReqTypeBoolean:
+		*s = CreatePropertyReqTypeBoolean
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -4538,7 +6109,8 @@ func (s *CreateRolesResponse) SetRole(val OptCreateRolesResponseRole) {
 	s.Role = val
 }
 
-func (*CreateRolesResponse) createRoleRes() {}
+func (*CreateRolesResponse) createOrganizationRoleRes() {}
+func (*CreateRolesResponse) createRoleRes()             {}
 
 type CreateRolesResponseRole struct {
 	// The role's ID.
@@ -4699,6 +6271,12 @@ type CreateUserBillingCustomerResponseBillingCustomer struct {
 	ID OptString `json:"id"`
 	// The billing agreement id created for the assigned plan.
 	AgreementID OptString `json:"agreement_id"`
+	// The published version number assigned with that agreement.
+	PlanVersion OptNilInt `json:"plan_version"`
+	// The published version's code. This can differ from the plan code on the request after a draft edit.
+	PlanCode OptNilString `json:"plan_code"`
+	// The published version's name. A draft rename is not returned.
+	PlanName OptNilString `json:"plan_name"`
 }
 
 // GetID returns the value of ID.
@@ -4711,6 +6289,21 @@ func (s *CreateUserBillingCustomerResponseBillingCustomer) GetAgreementID() OptS
 	return s.AgreementID
 }
 
+// GetPlanVersion returns the value of PlanVersion.
+func (s *CreateUserBillingCustomerResponseBillingCustomer) GetPlanVersion() OptNilInt {
+	return s.PlanVersion
+}
+
+// GetPlanCode returns the value of PlanCode.
+func (s *CreateUserBillingCustomerResponseBillingCustomer) GetPlanCode() OptNilString {
+	return s.PlanCode
+}
+
+// GetPlanName returns the value of PlanName.
+func (s *CreateUserBillingCustomerResponseBillingCustomer) GetPlanName() OptNilString {
+	return s.PlanName
+}
+
 // SetID sets the value of ID.
 func (s *CreateUserBillingCustomerResponseBillingCustomer) SetID(val OptString) {
 	s.ID = val
@@ -4719,6 +6312,21 @@ func (s *CreateUserBillingCustomerResponseBillingCustomer) SetID(val OptString) 
 // SetAgreementID sets the value of AgreementID.
 func (s *CreateUserBillingCustomerResponseBillingCustomer) SetAgreementID(val OptString) {
 	s.AgreementID = val
+}
+
+// SetPlanVersion sets the value of PlanVersion.
+func (s *CreateUserBillingCustomerResponseBillingCustomer) SetPlanVersion(val OptNilInt) {
+	s.PlanVersion = val
+}
+
+// SetPlanCode sets the value of PlanCode.
+func (s *CreateUserBillingCustomerResponseBillingCustomer) SetPlanCode(val OptNilString) {
+	s.PlanCode = val
+}
+
+// SetPlanName sets the value of PlanName.
+func (s *CreateUserBillingCustomerResponseBillingCustomer) SetPlanName(val OptNilString) {
+	s.PlanName = val
 }
 
 type CreateUserBillingCustomerTooManyRequests ErrorResponse
@@ -4735,7 +6343,18 @@ type CreateUserIdentityForbidden struct{}
 func (*CreateUserIdentityForbidden) createUserIdentityRes() {}
 
 type CreateUserIdentityReq struct {
-	// The email address, social identity, or username of the user.
+	// The identity value, which depends on the type.
+	// - `email`: the email address.
+	// - `username`: the username.
+	// - `phone`: the phone number, with `phone_country_id`.
+	// - `social`: the user's ID with the social provider.
+	// - `enterprise`: an email-formatted value that is compared, ignoring case, with what the identity
+	// provider sends at sign-in. For Microsoft Entra ID OAuth 2.0 connections, use the user principal
+	// name (UPN), which can differ from the user's mailbox address. A connection owned by an
+	// organization also matches the email address Entra sends, for users who are already members of that
+	// organization. For Microsoft Entra ID WS-Federation connections, use the email address Entra sends
+	// for the user, or their UPN if it sends none. For other enterprise connections, use the email the
+	// user signs in with, or the email the identity provider returns.
 	Value OptString `json:"value"`
 	// The identity type.
 	Type OptCreateUserIdentityReqType `json:"type"`
@@ -4857,7 +6476,8 @@ func (*CreateUserIdentityTooManyRequests) createUserIdentityRes() {}
 type CreateUserReq struct {
 	// Basic information required to create a user.
 	Profile OptCreateUserReqProfile `json:"profile"`
-	// The unique code associated with the organization you want the user to join.
+	// The unique code associated with the organization you want the user to join. If omitted, the user
+	// is added to the default registration organization when that setting is enabled.
 	OrganizationCode OptString `json:"organization_code"`
 	// An external id to reference the user.
 	ProvidedID OptString `json:"provided_id"`
@@ -5355,9 +6975,122 @@ type DeleteApplicationForbidden ErrorResponse
 
 func (*DeleteApplicationForbidden) deleteApplicationRes() {}
 
+type DeleteApplicationNativeAppBadRequest ErrorResponse
+
+func (*DeleteApplicationNativeAppBadRequest) deleteApplicationNativeAppRes() {}
+
+type DeleteApplicationNativeAppForbidden ErrorResponse
+
+func (*DeleteApplicationNativeAppForbidden) deleteApplicationNativeAppRes() {}
+
+type DeleteApplicationNativeAppTooManyRequests ErrorResponse
+
+func (*DeleteApplicationNativeAppTooManyRequests) deleteApplicationNativeAppRes() {}
+
 type DeleteApplicationTooManyRequests ErrorResponse
 
 func (*DeleteApplicationTooManyRequests) deleteApplicationRes() {}
+
+type DeleteBillingAgreementBadRequest ErrorResponse
+
+func (*DeleteBillingAgreementBadRequest) deleteBillingAgreementRes() {}
+
+type DeleteBillingAgreementCancelAt string
+
+const (
+	DeleteBillingAgreementCancelAtImmediately  DeleteBillingAgreementCancelAt = "immediately"
+	DeleteBillingAgreementCancelAtMinPeriodEnd DeleteBillingAgreementCancelAt = "min_period_end"
+	DeleteBillingAgreementCancelAtMaxPeriodEnd DeleteBillingAgreementCancelAt = "max_period_end"
+)
+
+// AllValues returns all DeleteBillingAgreementCancelAt values.
+func (DeleteBillingAgreementCancelAt) AllValues() []DeleteBillingAgreementCancelAt {
+	return []DeleteBillingAgreementCancelAt{
+		DeleteBillingAgreementCancelAtImmediately,
+		DeleteBillingAgreementCancelAtMinPeriodEnd,
+		DeleteBillingAgreementCancelAtMaxPeriodEnd,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DeleteBillingAgreementCancelAt) MarshalText() ([]byte, error) {
+	switch s {
+	case DeleteBillingAgreementCancelAtImmediately:
+		return []byte(s), nil
+	case DeleteBillingAgreementCancelAtMinPeriodEnd:
+		return []byte(s), nil
+	case DeleteBillingAgreementCancelAtMaxPeriodEnd:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DeleteBillingAgreementCancelAt) UnmarshalText(data []byte) error {
+	switch DeleteBillingAgreementCancelAt(data) {
+	case DeleteBillingAgreementCancelAtImmediately:
+		*s = DeleteBillingAgreementCancelAtImmediately
+		return nil
+	case DeleteBillingAgreementCancelAtMinPeriodEnd:
+		*s = DeleteBillingAgreementCancelAtMinPeriodEnd
+		return nil
+	case DeleteBillingAgreementCancelAtMaxPeriodEnd:
+		*s = DeleteBillingAgreementCancelAtMaxPeriodEnd
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type DeleteBillingAgreementForbidden ErrorResponse
+
+func (*DeleteBillingAgreementForbidden) deleteBillingAgreementRes() {}
+
+type DeleteBillingAgreementOK struct {
+	Message OptString `json:"message"`
+	// `AGREEMENT_DELETED` for an immediate cancellation, `AGREEMENT_CANCELLATION_SCHEDULED` for a
+	// scheduled one.
+	Code OptString `json:"code"`
+	// When a scheduled cancellation takes effect. Absent for an immediate cancellation.
+	CancelsOn OptNilDateTime `json:"cancels_on"`
+}
+
+// GetMessage returns the value of Message.
+func (s *DeleteBillingAgreementOK) GetMessage() OptString {
+	return s.Message
+}
+
+// GetCode returns the value of Code.
+func (s *DeleteBillingAgreementOK) GetCode() OptString {
+	return s.Code
+}
+
+// GetCancelsOn returns the value of CancelsOn.
+func (s *DeleteBillingAgreementOK) GetCancelsOn() OptNilDateTime {
+	return s.CancelsOn
+}
+
+// SetMessage sets the value of Message.
+func (s *DeleteBillingAgreementOK) SetMessage(val OptString) {
+	s.Message = val
+}
+
+// SetCode sets the value of Code.
+func (s *DeleteBillingAgreementOK) SetCode(val OptString) {
+	s.Code = val
+}
+
+// SetCancelsOn sets the value of CancelsOn.
+func (s *DeleteBillingAgreementOK) SetCancelsOn(val OptNilDateTime) {
+	s.CancelsOn = val
+}
+
+func (*DeleteBillingAgreementOK) deleteBillingAgreementRes() {}
+
+type DeleteBillingAgreementTooManyRequests ErrorResponse
+
+func (*DeleteBillingAgreementTooManyRequests) deleteBillingAgreementRes() {}
 
 type DeleteCallbackURLsBadRequest ErrorResponse
 
@@ -5706,6 +7439,26 @@ func (s *DeleteOrganizationLogoType) UnmarshalText(data []byte) error {
 	}
 }
 
+// DeleteOrganizationPermissionForbidden is response for DeleteOrganizationPermission operation.
+type DeleteOrganizationPermissionForbidden struct{}
+
+func (*DeleteOrganizationPermissionForbidden) deleteOrganizationPermissionRes() {}
+
+// DeleteOrganizationPermissionTooManyRequests is response for DeleteOrganizationPermission operation.
+type DeleteOrganizationPermissionTooManyRequests struct{}
+
+func (*DeleteOrganizationPermissionTooManyRequests) deleteOrganizationPermissionRes() {}
+
+// DeleteOrganizationRoleForbidden is response for DeleteOrganizationRole operation.
+type DeleteOrganizationRoleForbidden struct{}
+
+func (*DeleteOrganizationRoleForbidden) deleteOrganizationRoleRes() {}
+
+// DeleteOrganizationRoleTooManyRequests is response for DeleteOrganizationRole operation.
+type DeleteOrganizationRoleTooManyRequests struct{}
+
+func (*DeleteOrganizationRoleTooManyRequests) deleteOrganizationRoleRes() {}
+
 type DeleteOrganizationTooManyRequests ErrorResponse
 
 func (*DeleteOrganizationTooManyRequests) deleteOrganizationRes() {}
@@ -5896,10 +7649,13 @@ type Directory struct {
 	DirectoryName OptString `json:"directory_name"`
 	// The endpoint ID for the SCIM directory.
 	DirectoryEndpointID OptString `json:"directory_endpoint_id"`
-	// The secret token for SCIM authentication.
-	SecretToken OptString `json:"secret_token"`
 	// The current status of the SCIM directory.
 	Status OptDirectoryStatus `json:"status"`
+	// Whether the directory is enforced. A disabled directory still accepts
+	// users and groups from your identity provider, but the organization is not
+	// managed by directory sync yet: members the directory did not provision keep
+	// their access, and members can be added by other means.
+	IsEnabled OptBool `json:"is_enabled"`
 	// The organization code this directory belongs to.
 	OrganizationCode OptString `json:"organization_code"`
 	// The enterprise connection ID used for SCIM-provisioned users.
@@ -5912,6 +7668,11 @@ type Directory struct {
 	LastSyncCompletedAt OptNilDateTime `json:"last_sync_completed_at"`
 	// The last sync error message.
 	LastSyncError OptNilString `json:"last_sync_error"`
+	// Whether the directory sends a `user.created` webhook event when it provisions a new user.
+	IsUserCreatedWebhookEnabled OptBool `json:"is_user_created_webhook_enabled"`
+	// Whether the directory sends a `user.updated` webhook event when it changes, suspends, restores or
+	// re-provisions a user.
+	IsUserUpdatedWebhookEnabled OptBool `json:"is_user_updated_webhook_enabled"`
 	// When the directory was created.
 	CreatedOn OptDateTime `json:"created_on"`
 }
@@ -5931,14 +7692,14 @@ func (s *Directory) GetDirectoryEndpointID() OptString {
 	return s.DirectoryEndpointID
 }
 
-// GetSecretToken returns the value of SecretToken.
-func (s *Directory) GetSecretToken() OptString {
-	return s.SecretToken
-}
-
 // GetStatus returns the value of Status.
 func (s *Directory) GetStatus() OptDirectoryStatus {
 	return s.Status
+}
+
+// GetIsEnabled returns the value of IsEnabled.
+func (s *Directory) GetIsEnabled() OptBool {
+	return s.IsEnabled
 }
 
 // GetOrganizationCode returns the value of OrganizationCode.
@@ -5971,6 +7732,16 @@ func (s *Directory) GetLastSyncError() OptNilString {
 	return s.LastSyncError
 }
 
+// GetIsUserCreatedWebhookEnabled returns the value of IsUserCreatedWebhookEnabled.
+func (s *Directory) GetIsUserCreatedWebhookEnabled() OptBool {
+	return s.IsUserCreatedWebhookEnabled
+}
+
+// GetIsUserUpdatedWebhookEnabled returns the value of IsUserUpdatedWebhookEnabled.
+func (s *Directory) GetIsUserUpdatedWebhookEnabled() OptBool {
+	return s.IsUserUpdatedWebhookEnabled
+}
+
 // GetCreatedOn returns the value of CreatedOn.
 func (s *Directory) GetCreatedOn() OptDateTime {
 	return s.CreatedOn
@@ -5991,14 +7762,14 @@ func (s *Directory) SetDirectoryEndpointID(val OptString) {
 	s.DirectoryEndpointID = val
 }
 
-// SetSecretToken sets the value of SecretToken.
-func (s *Directory) SetSecretToken(val OptString) {
-	s.SecretToken = val
-}
-
 // SetStatus sets the value of Status.
 func (s *Directory) SetStatus(val OptDirectoryStatus) {
 	s.Status = val
+}
+
+// SetIsEnabled sets the value of IsEnabled.
+func (s *Directory) SetIsEnabled(val OptBool) {
+	s.IsEnabled = val
 }
 
 // SetOrganizationCode sets the value of OrganizationCode.
@@ -6029,6 +7800,16 @@ func (s *Directory) SetLastSyncCompletedAt(val OptNilDateTime) {
 // SetLastSyncError sets the value of LastSyncError.
 func (s *Directory) SetLastSyncError(val OptNilString) {
 	s.LastSyncError = val
+}
+
+// SetIsUserCreatedWebhookEnabled sets the value of IsUserCreatedWebhookEnabled.
+func (s *Directory) SetIsUserCreatedWebhookEnabled(val OptBool) {
+	s.IsUserCreatedWebhookEnabled = val
+}
+
+// SetIsUserUpdatedWebhookEnabled sets the value of IsUserUpdatedWebhookEnabled.
+func (s *Directory) SetIsUserUpdatedWebhookEnabled(val OptBool) {
+	s.IsUserUpdatedWebhookEnabled = val
 }
 
 // SetCreatedOn sets the value of CreatedOn.
@@ -6093,6 +7874,260 @@ func (s *DirectoryStatus) UnmarshalText(data []byte) error {
 		return nil
 	case DirectoryStatusError:
 		*s = DirectoryStatusError
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #/components/schemas/directory_with_secret_token
+type DirectoryWithSecretToken struct {
+	// The unique ID for the SCIM directory.
+	ID OptString `json:"id"`
+	// The name of the SCIM directory.
+	DirectoryName OptString `json:"directory_name"`
+	// The endpoint ID for the SCIM directory.
+	DirectoryEndpointID OptString `json:"directory_endpoint_id"`
+	// The current status of the SCIM directory.
+	Status OptDirectoryWithSecretTokenStatus `json:"status"`
+	// Whether the directory is enforced. A disabled directory still accepts
+	// users and groups from your identity provider, but the organization is not
+	// managed by directory sync yet: members the directory did not provision keep
+	// their access, and members can be added by other means.
+	IsEnabled OptBool `json:"is_enabled"`
+	// The organization code this directory belongs to.
+	OrganizationCode OptString `json:"organization_code"`
+	// The enterprise connection ID used for SCIM-provisioned users.
+	EnterpriseConnectionID OptNilString `json:"enterprise_connection_id"`
+	// The display name of the selected enterprise connection.
+	EnterpriseConnectionName OptNilString `json:"enterprise_connection_name"`
+	// When the last sync started.
+	LastSyncStartedAt OptNilDateTime `json:"last_sync_started_at"`
+	// When the last sync completed.
+	LastSyncCompletedAt OptNilDateTime `json:"last_sync_completed_at"`
+	// The last sync error message.
+	LastSyncError OptNilString `json:"last_sync_error"`
+	// Whether the directory sends a `user.created` webhook event when it provisions a new user.
+	IsUserCreatedWebhookEnabled OptBool `json:"is_user_created_webhook_enabled"`
+	// Whether the directory sends a `user.updated` webhook event when it changes, suspends, restores or
+	// re-provisions a user.
+	IsUserUpdatedWebhookEnabled OptBool `json:"is_user_updated_webhook_enabled"`
+	// When the directory was created.
+	CreatedOn OptDateTime `json:"created_on"`
+	// The bearer token your identity provider sends to authenticate SCIM
+	// requests. The API returns it only when the directory is created and
+	// when its secret is rotated, so store it securely.
+	SecretToken OptString `json:"secret_token"`
+}
+
+// GetID returns the value of ID.
+func (s *DirectoryWithSecretToken) GetID() OptString {
+	return s.ID
+}
+
+// GetDirectoryName returns the value of DirectoryName.
+func (s *DirectoryWithSecretToken) GetDirectoryName() OptString {
+	return s.DirectoryName
+}
+
+// GetDirectoryEndpointID returns the value of DirectoryEndpointID.
+func (s *DirectoryWithSecretToken) GetDirectoryEndpointID() OptString {
+	return s.DirectoryEndpointID
+}
+
+// GetStatus returns the value of Status.
+func (s *DirectoryWithSecretToken) GetStatus() OptDirectoryWithSecretTokenStatus {
+	return s.Status
+}
+
+// GetIsEnabled returns the value of IsEnabled.
+func (s *DirectoryWithSecretToken) GetIsEnabled() OptBool {
+	return s.IsEnabled
+}
+
+// GetOrganizationCode returns the value of OrganizationCode.
+func (s *DirectoryWithSecretToken) GetOrganizationCode() OptString {
+	return s.OrganizationCode
+}
+
+// GetEnterpriseConnectionID returns the value of EnterpriseConnectionID.
+func (s *DirectoryWithSecretToken) GetEnterpriseConnectionID() OptNilString {
+	return s.EnterpriseConnectionID
+}
+
+// GetEnterpriseConnectionName returns the value of EnterpriseConnectionName.
+func (s *DirectoryWithSecretToken) GetEnterpriseConnectionName() OptNilString {
+	return s.EnterpriseConnectionName
+}
+
+// GetLastSyncStartedAt returns the value of LastSyncStartedAt.
+func (s *DirectoryWithSecretToken) GetLastSyncStartedAt() OptNilDateTime {
+	return s.LastSyncStartedAt
+}
+
+// GetLastSyncCompletedAt returns the value of LastSyncCompletedAt.
+func (s *DirectoryWithSecretToken) GetLastSyncCompletedAt() OptNilDateTime {
+	return s.LastSyncCompletedAt
+}
+
+// GetLastSyncError returns the value of LastSyncError.
+func (s *DirectoryWithSecretToken) GetLastSyncError() OptNilString {
+	return s.LastSyncError
+}
+
+// GetIsUserCreatedWebhookEnabled returns the value of IsUserCreatedWebhookEnabled.
+func (s *DirectoryWithSecretToken) GetIsUserCreatedWebhookEnabled() OptBool {
+	return s.IsUserCreatedWebhookEnabled
+}
+
+// GetIsUserUpdatedWebhookEnabled returns the value of IsUserUpdatedWebhookEnabled.
+func (s *DirectoryWithSecretToken) GetIsUserUpdatedWebhookEnabled() OptBool {
+	return s.IsUserUpdatedWebhookEnabled
+}
+
+// GetCreatedOn returns the value of CreatedOn.
+func (s *DirectoryWithSecretToken) GetCreatedOn() OptDateTime {
+	return s.CreatedOn
+}
+
+// GetSecretToken returns the value of SecretToken.
+func (s *DirectoryWithSecretToken) GetSecretToken() OptString {
+	return s.SecretToken
+}
+
+// SetID sets the value of ID.
+func (s *DirectoryWithSecretToken) SetID(val OptString) {
+	s.ID = val
+}
+
+// SetDirectoryName sets the value of DirectoryName.
+func (s *DirectoryWithSecretToken) SetDirectoryName(val OptString) {
+	s.DirectoryName = val
+}
+
+// SetDirectoryEndpointID sets the value of DirectoryEndpointID.
+func (s *DirectoryWithSecretToken) SetDirectoryEndpointID(val OptString) {
+	s.DirectoryEndpointID = val
+}
+
+// SetStatus sets the value of Status.
+func (s *DirectoryWithSecretToken) SetStatus(val OptDirectoryWithSecretTokenStatus) {
+	s.Status = val
+}
+
+// SetIsEnabled sets the value of IsEnabled.
+func (s *DirectoryWithSecretToken) SetIsEnabled(val OptBool) {
+	s.IsEnabled = val
+}
+
+// SetOrganizationCode sets the value of OrganizationCode.
+func (s *DirectoryWithSecretToken) SetOrganizationCode(val OptString) {
+	s.OrganizationCode = val
+}
+
+// SetEnterpriseConnectionID sets the value of EnterpriseConnectionID.
+func (s *DirectoryWithSecretToken) SetEnterpriseConnectionID(val OptNilString) {
+	s.EnterpriseConnectionID = val
+}
+
+// SetEnterpriseConnectionName sets the value of EnterpriseConnectionName.
+func (s *DirectoryWithSecretToken) SetEnterpriseConnectionName(val OptNilString) {
+	s.EnterpriseConnectionName = val
+}
+
+// SetLastSyncStartedAt sets the value of LastSyncStartedAt.
+func (s *DirectoryWithSecretToken) SetLastSyncStartedAt(val OptNilDateTime) {
+	s.LastSyncStartedAt = val
+}
+
+// SetLastSyncCompletedAt sets the value of LastSyncCompletedAt.
+func (s *DirectoryWithSecretToken) SetLastSyncCompletedAt(val OptNilDateTime) {
+	s.LastSyncCompletedAt = val
+}
+
+// SetLastSyncError sets the value of LastSyncError.
+func (s *DirectoryWithSecretToken) SetLastSyncError(val OptNilString) {
+	s.LastSyncError = val
+}
+
+// SetIsUserCreatedWebhookEnabled sets the value of IsUserCreatedWebhookEnabled.
+func (s *DirectoryWithSecretToken) SetIsUserCreatedWebhookEnabled(val OptBool) {
+	s.IsUserCreatedWebhookEnabled = val
+}
+
+// SetIsUserUpdatedWebhookEnabled sets the value of IsUserUpdatedWebhookEnabled.
+func (s *DirectoryWithSecretToken) SetIsUserUpdatedWebhookEnabled(val OptBool) {
+	s.IsUserUpdatedWebhookEnabled = val
+}
+
+// SetCreatedOn sets the value of CreatedOn.
+func (s *DirectoryWithSecretToken) SetCreatedOn(val OptDateTime) {
+	s.CreatedOn = val
+}
+
+// SetSecretToken sets the value of SecretToken.
+func (s *DirectoryWithSecretToken) SetSecretToken(val OptString) {
+	s.SecretToken = val
+}
+
+// The current status of the SCIM directory.
+type DirectoryWithSecretTokenStatus string
+
+const (
+	DirectoryWithSecretTokenStatusPending    DirectoryWithSecretTokenStatus = "Pending"
+	DirectoryWithSecretTokenStatusValidating DirectoryWithSecretTokenStatus = "Validating"
+	DirectoryWithSecretTokenStatusActive     DirectoryWithSecretTokenStatus = "Active"
+	DirectoryWithSecretTokenStatusInactive   DirectoryWithSecretTokenStatus = "Inactive"
+	DirectoryWithSecretTokenStatusError      DirectoryWithSecretTokenStatus = "Error"
+)
+
+// AllValues returns all DirectoryWithSecretTokenStatus values.
+func (DirectoryWithSecretTokenStatus) AllValues() []DirectoryWithSecretTokenStatus {
+	return []DirectoryWithSecretTokenStatus{
+		DirectoryWithSecretTokenStatusPending,
+		DirectoryWithSecretTokenStatusValidating,
+		DirectoryWithSecretTokenStatusActive,
+		DirectoryWithSecretTokenStatusInactive,
+		DirectoryWithSecretTokenStatusError,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DirectoryWithSecretTokenStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case DirectoryWithSecretTokenStatusPending:
+		return []byte(s), nil
+	case DirectoryWithSecretTokenStatusValidating:
+		return []byte(s), nil
+	case DirectoryWithSecretTokenStatusActive:
+		return []byte(s), nil
+	case DirectoryWithSecretTokenStatusInactive:
+		return []byte(s), nil
+	case DirectoryWithSecretTokenStatusError:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DirectoryWithSecretTokenStatus) UnmarshalText(data []byte) error {
+	switch DirectoryWithSecretTokenStatus(data) {
+	case DirectoryWithSecretTokenStatusPending:
+		*s = DirectoryWithSecretTokenStatusPending
+		return nil
+	case DirectoryWithSecretTokenStatusValidating:
+		*s = DirectoryWithSecretTokenStatusValidating
+		return nil
+	case DirectoryWithSecretTokenStatusActive:
+		*s = DirectoryWithSecretTokenStatusActive
+		return nil
+	case DirectoryWithSecretTokenStatusInactive:
+		*s = DirectoryWithSecretTokenStatusInactive
+		return nil
+	case DirectoryWithSecretTokenStatusError:
+		*s = DirectoryWithSecretTokenStatusError
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -6242,6 +8277,8 @@ func (s *ErrorResponse) SetErrors(val []Error) {
 
 func (*ErrorResponse) createCategoryRes()                         {}
 func (*ErrorResponse) createFeatureFlagRes()                      {}
+func (*ErrorResponse) createOrganizationPermissionRes()           {}
+func (*ErrorResponse) createOrganizationRoleRes()                 {}
 func (*ErrorResponse) createPropertyRes()                         {}
 func (*ErrorResponse) createUserIdentityRes()                     {}
 func (*ErrorResponse) deleteEnvironementFeatureFlagOverrideRes()  {}
@@ -6251,6 +8288,8 @@ func (*ErrorResponse) deleteIdentityRes()                         {}
 func (*ErrorResponse) deleteOrganizationFeatureFlagOverrideRes()  {}
 func (*ErrorResponse) deleteOrganizationFeatureFlagOverridesRes() {}
 func (*ErrorResponse) deleteOrganizationHandleRes()               {}
+func (*ErrorResponse) deleteOrganizationPermissionRes()           {}
+func (*ErrorResponse) deleteOrganizationRoleRes()                 {}
 func (*ErrorResponse) deleteOrganizationUserPermissionRes()       {}
 func (*ErrorResponse) deleteOrganizationUserRoleRes()             {}
 func (*ErrorResponse) deletePermissionRes()                       {}
@@ -6258,10 +8297,14 @@ func (*ErrorResponse) deletePropertyRes()                         {}
 func (*ErrorResponse) getCallbackURLsRes()                        {}
 func (*ErrorResponse) getEnvironementFeatureFlagsRes()            {}
 func (*ErrorResponse) getOrganizationFeatureFlagsRes()            {}
+func (*ErrorResponse) getOrganizationPermissionRes()              {}
+func (*ErrorResponse) getOrganizationPermissionsRes()             {}
 func (*ErrorResponse) getOrganizationPropertyValuesRes()          {}
 func (*ErrorResponse) getOrganizationRoleActiveUsersCountRes()    {}
+func (*ErrorResponse) getOrganizationRoleRes()                    {}
 func (*ErrorResponse) getOrganizationRoleUsersCountRes()          {}
 func (*ErrorResponse) getOrganizationRoleUsersRes()               {}
+func (*ErrorResponse) getOrganizationRolesRes()                   {}
 func (*ErrorResponse) getPermissionsRes()                         {}
 func (*ErrorResponse) getRolePermissionsRes()                     {}
 func (*ErrorResponse) getRoleScopesRes()                          {}
@@ -6280,8 +8323,10 @@ func (*ErrorResponse) updateEnvironementFeatureFlagOverrideRes()  {}
 func (*ErrorResponse) updateFeatureFlagRes()                      {}
 func (*ErrorResponse) updateIdentityRes()                         {}
 func (*ErrorResponse) updateOrganizationFeatureFlagOverrideRes()  {}
+func (*ErrorResponse) updateOrganizationPermissionRes()           {}
 func (*ErrorResponse) updateOrganizationPropertiesRes()           {}
 func (*ErrorResponse) updateOrganizationPropertyRes()             {}
+func (*ErrorResponse) updateOrganizationRoleRes()                 {}
 func (*ErrorResponse) updatePropertyRes()                         {}
 func (*ErrorResponse) updateRolePermissionsRes()                  {}
 func (*ErrorResponse) updateUserFeatureFlagOverrideRes()          {}
@@ -6348,6 +8393,99 @@ func (s *EventType) SetSchema(val *EventTypeSchema) {
 }
 
 type EventTypeSchema struct{}
+
+type GetAPIApplicationScopesBadRequest ErrorResponse
+
+func (*GetAPIApplicationScopesBadRequest) getAPIApplicationScopesRes() {}
+
+type GetAPIApplicationScopesForbidden ErrorResponse
+
+func (*GetAPIApplicationScopesForbidden) getAPIApplicationScopesRes() {}
+
+// Ref: #/components/schemas/get_api_application_scopes_response
+type GetAPIApplicationScopesResponse struct {
+	// Response code.
+	Code OptString `json:"code"`
+	// Response message.
+	Message OptString `json:"message"`
+	// The scopes the application has been granted for the API, or null if it has none.
+	Scopes OptNilGetAPIApplicationScopesResponseScopesItemArray `json:"scopes"`
+}
+
+// GetCode returns the value of Code.
+func (s *GetAPIApplicationScopesResponse) GetCode() OptString {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *GetAPIApplicationScopesResponse) GetMessage() OptString {
+	return s.Message
+}
+
+// GetScopes returns the value of Scopes.
+func (s *GetAPIApplicationScopesResponse) GetScopes() OptNilGetAPIApplicationScopesResponseScopesItemArray {
+	return s.Scopes
+}
+
+// SetCode sets the value of Code.
+func (s *GetAPIApplicationScopesResponse) SetCode(val OptString) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *GetAPIApplicationScopesResponse) SetMessage(val OptString) {
+	s.Message = val
+}
+
+// SetScopes sets the value of Scopes.
+func (s *GetAPIApplicationScopesResponse) SetScopes(val OptNilGetAPIApplicationScopesResponseScopesItemArray) {
+	s.Scopes = val
+}
+
+func (*GetAPIApplicationScopesResponse) getAPIApplicationScopesRes() {}
+
+type GetAPIApplicationScopesResponseScopesItem struct {
+	// Unique ID of the API scope.
+	ID OptString `json:"id"`
+	// The scope's reference key.
+	Key OptString `json:"key"`
+	// Explanation of the scope's purpose.
+	Description OptString `json:"description"`
+}
+
+// GetID returns the value of ID.
+func (s *GetAPIApplicationScopesResponseScopesItem) GetID() OptString {
+	return s.ID
+}
+
+// GetKey returns the value of Key.
+func (s *GetAPIApplicationScopesResponseScopesItem) GetKey() OptString {
+	return s.Key
+}
+
+// GetDescription returns the value of Description.
+func (s *GetAPIApplicationScopesResponseScopesItem) GetDescription() OptString {
+	return s.Description
+}
+
+// SetID sets the value of ID.
+func (s *GetAPIApplicationScopesResponseScopesItem) SetID(val OptString) {
+	s.ID = val
+}
+
+// SetKey sets the value of Key.
+func (s *GetAPIApplicationScopesResponseScopesItem) SetKey(val OptString) {
+	s.Key = val
+}
+
+// SetDescription sets the value of Description.
+func (s *GetAPIApplicationScopesResponseScopesItem) SetDescription(val OptString) {
+	s.Description = val
+}
+
+type GetAPIApplicationScopesTooManyRequests ErrorResponse
+
+func (*GetAPIApplicationScopesTooManyRequests) getAPIApplicationScopesRes() {}
 
 type GetAPIBadRequest ErrorResponse
 
@@ -7604,6 +9742,151 @@ type GetApplicationForbidden ErrorResponse
 
 func (*GetApplicationForbidden) getApplicationRes() {}
 
+type GetApplicationNativeAppsBadRequest ErrorResponse
+
+func (*GetApplicationNativeAppsBadRequest) getApplicationNativeAppsRes() {}
+
+type GetApplicationNativeAppsForbidden ErrorResponse
+
+func (*GetApplicationNativeAppsForbidden) getApplicationNativeAppsRes() {}
+
+type GetApplicationNativeAppsOK struct {
+	Code         OptString                                 `json:"code"`
+	Message      OptString                                 `json:"message"`
+	NativeSignIn OptGetApplicationNativeAppsOKNativeSignIn `json:"native_sign_in"`
+	NativeApps   []ApplicationNativeApp                    `json:"native_apps"`
+}
+
+// GetCode returns the value of Code.
+func (s *GetApplicationNativeAppsOK) GetCode() OptString {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *GetApplicationNativeAppsOK) GetMessage() OptString {
+	return s.Message
+}
+
+// GetNativeSignIn returns the value of NativeSignIn.
+func (s *GetApplicationNativeAppsOK) GetNativeSignIn() OptGetApplicationNativeAppsOKNativeSignIn {
+	return s.NativeSignIn
+}
+
+// GetNativeApps returns the value of NativeApps.
+func (s *GetApplicationNativeAppsOK) GetNativeApps() []ApplicationNativeApp {
+	return s.NativeApps
+}
+
+// SetCode sets the value of Code.
+func (s *GetApplicationNativeAppsOK) SetCode(val OptString) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *GetApplicationNativeAppsOK) SetMessage(val OptString) {
+	s.Message = val
+}
+
+// SetNativeSignIn sets the value of NativeSignIn.
+func (s *GetApplicationNativeAppsOK) SetNativeSignIn(val OptGetApplicationNativeAppsOKNativeSignIn) {
+	s.NativeSignIn = val
+}
+
+// SetNativeApps sets the value of NativeApps.
+func (s *GetApplicationNativeAppsOK) SetNativeApps(val []ApplicationNativeApp) {
+	s.NativeApps = val
+}
+
+func (*GetApplicationNativeAppsOK) getApplicationNativeAppsRes() {}
+
+type GetApplicationNativeAppsOKNativeSignIn struct {
+	// Whether the application may use the authorization challenge endpoint.
+	IsEnabled OptBool `json:"is_enabled"`
+	// Which passkeys native sign-in accepts. `device_bound` refuses synced passkeys. Browser sign-in is
+	// unaffected.
+	PasskeyRequirement OptGetApplicationNativeAppsOKNativeSignInPasskeyRequirement `json:"passkey_requirement"`
+	// Whether native sign-ins with a user-verified passkey skip MFA, including MFA an organization
+	// requires. Browser sign-in is unaffected.
+	IsPasskeyMfaExempt OptBool `json:"is_passkey_mfa_exempt"`
+}
+
+// GetIsEnabled returns the value of IsEnabled.
+func (s *GetApplicationNativeAppsOKNativeSignIn) GetIsEnabled() OptBool {
+	return s.IsEnabled
+}
+
+// GetPasskeyRequirement returns the value of PasskeyRequirement.
+func (s *GetApplicationNativeAppsOKNativeSignIn) GetPasskeyRequirement() OptGetApplicationNativeAppsOKNativeSignInPasskeyRequirement {
+	return s.PasskeyRequirement
+}
+
+// GetIsPasskeyMfaExempt returns the value of IsPasskeyMfaExempt.
+func (s *GetApplicationNativeAppsOKNativeSignIn) GetIsPasskeyMfaExempt() OptBool {
+	return s.IsPasskeyMfaExempt
+}
+
+// SetIsEnabled sets the value of IsEnabled.
+func (s *GetApplicationNativeAppsOKNativeSignIn) SetIsEnabled(val OptBool) {
+	s.IsEnabled = val
+}
+
+// SetPasskeyRequirement sets the value of PasskeyRequirement.
+func (s *GetApplicationNativeAppsOKNativeSignIn) SetPasskeyRequirement(val OptGetApplicationNativeAppsOKNativeSignInPasskeyRequirement) {
+	s.PasskeyRequirement = val
+}
+
+// SetIsPasskeyMfaExempt sets the value of IsPasskeyMfaExempt.
+func (s *GetApplicationNativeAppsOKNativeSignIn) SetIsPasskeyMfaExempt(val OptBool) {
+	s.IsPasskeyMfaExempt = val
+}
+
+// Which passkeys native sign-in accepts. `device_bound` refuses synced passkeys. Browser sign-in is
+// unaffected.
+type GetApplicationNativeAppsOKNativeSignInPasskeyRequirement string
+
+const (
+	GetApplicationNativeAppsOKNativeSignInPasskeyRequirementAny         GetApplicationNativeAppsOKNativeSignInPasskeyRequirement = "any"
+	GetApplicationNativeAppsOKNativeSignInPasskeyRequirementDeviceBound GetApplicationNativeAppsOKNativeSignInPasskeyRequirement = "device_bound"
+)
+
+// AllValues returns all GetApplicationNativeAppsOKNativeSignInPasskeyRequirement values.
+func (GetApplicationNativeAppsOKNativeSignInPasskeyRequirement) AllValues() []GetApplicationNativeAppsOKNativeSignInPasskeyRequirement {
+	return []GetApplicationNativeAppsOKNativeSignInPasskeyRequirement{
+		GetApplicationNativeAppsOKNativeSignInPasskeyRequirementAny,
+		GetApplicationNativeAppsOKNativeSignInPasskeyRequirementDeviceBound,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s GetApplicationNativeAppsOKNativeSignInPasskeyRequirement) MarshalText() ([]byte, error) {
+	switch s {
+	case GetApplicationNativeAppsOKNativeSignInPasskeyRequirementAny:
+		return []byte(s), nil
+	case GetApplicationNativeAppsOKNativeSignInPasskeyRequirementDeviceBound:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *GetApplicationNativeAppsOKNativeSignInPasskeyRequirement) UnmarshalText(data []byte) error {
+	switch GetApplicationNativeAppsOKNativeSignInPasskeyRequirement(data) {
+	case GetApplicationNativeAppsOKNativeSignInPasskeyRequirementAny:
+		*s = GetApplicationNativeAppsOKNativeSignInPasskeyRequirementAny
+		return nil
+	case GetApplicationNativeAppsOKNativeSignInPasskeyRequirementDeviceBound:
+		*s = GetApplicationNativeAppsOKNativeSignInPasskeyRequirementDeviceBound
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type GetApplicationNativeAppsTooManyRequests ErrorResponse
+
+func (*GetApplicationNativeAppsTooManyRequests) getApplicationNativeAppsRes() {}
+
 type GetApplicationPropertyValuesBadRequest ErrorResponse
 
 func (*GetApplicationPropertyValuesBadRequest) getApplicationPropertyValuesRes() {}
@@ -7666,7 +9949,9 @@ type GetApplicationResponseApplication struct {
 	Type OptGetApplicationResponseApplicationType `json:"type"`
 	// The application's client ID.
 	ClientID OptString `json:"client_id"`
-	// The application's client secret.
+	// The application's client secret. Returned only when the credential you
+	// call with also holds `read:application_secrets`; otherwise the field is
+	// left out.
 	ClientSecret OptString `json:"client_secret"`
 	// The default login route for resolving session issues.
 	LoginURI OptString `json:"login_uri"`
@@ -7857,10 +10142,11 @@ func (s *GetApplicationResponseApplication) SetUseGravatarFallback(val OptBool) 
 type GetApplicationResponseApplicationType string
 
 const (
-	GetApplicationResponseApplicationTypeM2m    GetApplicationResponseApplicationType = "m2m"
-	GetApplicationResponseApplicationTypeReg    GetApplicationResponseApplicationType = "reg"
-	GetApplicationResponseApplicationTypeSpa    GetApplicationResponseApplicationType = "spa"
-	GetApplicationResponseApplicationTypeDevice GetApplicationResponseApplicationType = "device"
+	GetApplicationResponseApplicationTypeM2m            GetApplicationResponseApplicationType = "m2m"
+	GetApplicationResponseApplicationTypeReg            GetApplicationResponseApplicationType = "reg"
+	GetApplicationResponseApplicationTypeSpa            GetApplicationResponseApplicationType = "spa"
+	GetApplicationResponseApplicationTypeDevice         GetApplicationResponseApplicationType = "device"
+	GetApplicationResponseApplicationTypeDcrApplication GetApplicationResponseApplicationType = "dcr_application"
 )
 
 // AllValues returns all GetApplicationResponseApplicationType values.
@@ -7870,6 +10156,7 @@ func (GetApplicationResponseApplicationType) AllValues() []GetApplicationRespons
 		GetApplicationResponseApplicationTypeReg,
 		GetApplicationResponseApplicationTypeSpa,
 		GetApplicationResponseApplicationTypeDevice,
+		GetApplicationResponseApplicationTypeDcrApplication,
 	}
 }
 
@@ -7883,6 +10170,8 @@ func (s GetApplicationResponseApplicationType) MarshalText() ([]byte, error) {
 	case GetApplicationResponseApplicationTypeSpa:
 		return []byte(s), nil
 	case GetApplicationResponseApplicationTypeDevice:
+		return []byte(s), nil
+	case GetApplicationResponseApplicationTypeDcrApplication:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -7903,6 +10192,9 @@ func (s *GetApplicationResponseApplicationType) UnmarshalText(data []byte) error
 		return nil
 	case GetApplicationResponseApplicationTypeDevice:
 		*s = GetApplicationResponseApplicationTypeDevice
+		return nil
+	case GetApplicationResponseApplicationTypeDcrApplication:
+		*s = GetApplicationResponseApplicationTypeDcrApplication
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -8086,6 +10378,11 @@ type GetBillingAgreementsResponseAgreementsItem struct {
 	ID OptString `json:"id"`
 	// The plan code the billing customer is subscribed to.
 	PlanCode OptString `json:"plan_code"`
+	// Published version number on this agreement. Null when the agreement has no plan version.
+	PlanVersion OptNilInt `json:"plan_version"`
+	// Whether this agreement is on the latest published version of its plan. Null when the agreement has
+	// no plan version.
+	PlanIsLatest OptNilBool `json:"plan_is_latest"`
 	// The date the agreement expired (and was no longer active).
 	ExpiresOn OptNilDateTime `json:"expires_on"`
 	// The friendly id of the billing group this agreement's plan is part of.
@@ -8097,7 +10394,8 @@ type GetBillingAgreementsResponseAgreementsItem struct {
 	// when the agreement has no current billing cycle; may be in the past if cycle roll or provider sync
 	// has lagged.
 	CurrentPeriodEnd OptNilDateTime `json:"current_period_end"`
-	// A list of billing entitlements that is part of this agreement.
+	// A list of billing entitlements that is part of this agreement. Empty when the agreement's plan has
+	// no features.
 	Entitlements []GetBillingAgreementsResponseAgreementsItemEntitlementsItem `json:"entitlements"`
 }
 
@@ -8109,6 +10407,16 @@ func (s *GetBillingAgreementsResponseAgreementsItem) GetID() OptString {
 // GetPlanCode returns the value of PlanCode.
 func (s *GetBillingAgreementsResponseAgreementsItem) GetPlanCode() OptString {
 	return s.PlanCode
+}
+
+// GetPlanVersion returns the value of PlanVersion.
+func (s *GetBillingAgreementsResponseAgreementsItem) GetPlanVersion() OptNilInt {
+	return s.PlanVersion
+}
+
+// GetPlanIsLatest returns the value of PlanIsLatest.
+func (s *GetBillingAgreementsResponseAgreementsItem) GetPlanIsLatest() OptNilBool {
+	return s.PlanIsLatest
 }
 
 // GetExpiresOn returns the value of ExpiresOn.
@@ -8144,6 +10452,16 @@ func (s *GetBillingAgreementsResponseAgreementsItem) SetID(val OptString) {
 // SetPlanCode sets the value of PlanCode.
 func (s *GetBillingAgreementsResponseAgreementsItem) SetPlanCode(val OptString) {
 	s.PlanCode = val
+}
+
+// SetPlanVersion sets the value of PlanVersion.
+func (s *GetBillingAgreementsResponseAgreementsItem) SetPlanVersion(val OptNilInt) {
+	s.PlanVersion = val
+}
+
+// SetPlanIsLatest sets the value of PlanIsLatest.
+func (s *GetBillingAgreementsResponseAgreementsItem) SetPlanIsLatest(val OptNilBool) {
+	s.PlanIsLatest = val
 }
 
 // SetExpiresOn sets the value of ExpiresOn.
@@ -8412,13 +10730,35 @@ func (s *GetBillingEntitlementsResponseEntitlementsItem) SetEntitlementLimitMin(
 
 type GetBillingEntitlementsResponsePlansItem struct {
 	// The plan code the billing customer is subscribed to.
-	Code         OptString   `json:"code"`
+	Code OptString `json:"code"`
+	// The published version's name.
+	Name OptNilString `json:"name"`
+	// Published version number on this agreement. Null when the agreement has no plan version.
+	PlanVersion OptNilInt `json:"plan_version"`
+	// Whether this agreement is on the latest published version of its plan. Null when the agreement has
+	// no plan version.
+	PlanIsLatest OptNilBool  `json:"plan_is_latest"`
 	SubscribedOn OptDateTime `json:"subscribed_on"`
 }
 
 // GetCode returns the value of Code.
 func (s *GetBillingEntitlementsResponsePlansItem) GetCode() OptString {
 	return s.Code
+}
+
+// GetName returns the value of Name.
+func (s *GetBillingEntitlementsResponsePlansItem) GetName() OptNilString {
+	return s.Name
+}
+
+// GetPlanVersion returns the value of PlanVersion.
+func (s *GetBillingEntitlementsResponsePlansItem) GetPlanVersion() OptNilInt {
+	return s.PlanVersion
+}
+
+// GetPlanIsLatest returns the value of PlanIsLatest.
+func (s *GetBillingEntitlementsResponsePlansItem) GetPlanIsLatest() OptNilBool {
+	return s.PlanIsLatest
 }
 
 // GetSubscribedOn returns the value of SubscribedOn.
@@ -8431,6 +10771,21 @@ func (s *GetBillingEntitlementsResponsePlansItem) SetCode(val OptString) {
 	s.Code = val
 }
 
+// SetName sets the value of Name.
+func (s *GetBillingEntitlementsResponsePlansItem) SetName(val OptNilString) {
+	s.Name = val
+}
+
+// SetPlanVersion sets the value of PlanVersion.
+func (s *GetBillingEntitlementsResponsePlansItem) SetPlanVersion(val OptNilInt) {
+	s.PlanVersion = val
+}
+
+// SetPlanIsLatest sets the value of PlanIsLatest.
+func (s *GetBillingEntitlementsResponsePlansItem) SetPlanIsLatest(val OptNilBool) {
+	s.PlanIsLatest = val
+}
+
 // SetSubscribedOn sets the value of SubscribedOn.
 func (s *GetBillingEntitlementsResponsePlansItem) SetSubscribedOn(val OptDateTime) {
 	s.SubscribedOn = val
@@ -8440,6 +10795,758 @@ func (s *GetBillingEntitlementsResponsePlansItem) SetSubscribedOn(val OptDateTim
 type GetBillingEntitlementsTooManyRequests struct{}
 
 func (*GetBillingEntitlementsTooManyRequests) getBillingEntitlementsRes() {}
+
+type GetBillingMeterUsageBadRequest ErrorResponse
+
+func (*GetBillingMeterUsageBadRequest) getBillingMeterUsageRes() {}
+
+type GetBillingMeterUsageForbidden ErrorResponse
+
+func (*GetBillingMeterUsageForbidden) getBillingMeterUsageRes() {}
+
+// Ref: #/components/schemas/get_billing_meter_usage_response
+type GetBillingMeterUsageResponse struct {
+	// Response code.
+	Code OptString `json:"code"`
+	// Response message.
+	Message OptString `json:"message"`
+	// Whether more records exist.
+	HasMore OptBool `json:"has_more"`
+	// The billing agreement this page is scoped to.
+	CustomerAgreementID OptString `json:"customer_agreement_id"`
+	// The feature this page is scoped to.
+	FeatureCode OptString `json:"feature_code"`
+	// Units currently granted for this agreement and feature. For one-time features this is the sum of
+	// current paid purchases. For plan-metered entitlements this is the entitlement or plan limit.
+	// Omitted when there is no current grant, and when the grant is unlimited (any current one-time
+	// purchase has a null unit grant, or the entitlement has no numeric cap). An unlimited one-time
+	// grant still returns expiration_policy_code. Not limited to the current page.
+	UnitsGranted OptInt `json:"units_granted"`
+	// Expiration policy of the latest current one-time purchase of this feature. Omitted for
+	// plan-metered entitlements and when there is no current one-time grant.
+	ExpirationPolicyCode OptGetBillingMeterUsageResponseExpirationPolicyCode `json:"expiration_policy_code"`
+	// Usage against the current grant. For end_of_current_billing_cycle one-time features and
+	// plan-metered entitlements this is the current billing cycle running total (resets each cycle). For
+	// none it is the ingest-order lifetime total for this agreement and feature, including records
+	// reported before the first paid purchase. Absolute replaces that total; delta adds to it. Not
+	// limited to the current page. Omitted when there is no current grant.
+	CurrentUsage OptInt `json:"current_usage"`
+	// A list of meter usage records.
+	MeterUsages []GetBillingMeterUsageResponseMeterUsagesItem `json:"meter_usages"`
+}
+
+// GetCode returns the value of Code.
+func (s *GetBillingMeterUsageResponse) GetCode() OptString {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *GetBillingMeterUsageResponse) GetMessage() OptString {
+	return s.Message
+}
+
+// GetHasMore returns the value of HasMore.
+func (s *GetBillingMeterUsageResponse) GetHasMore() OptBool {
+	return s.HasMore
+}
+
+// GetCustomerAgreementID returns the value of CustomerAgreementID.
+func (s *GetBillingMeterUsageResponse) GetCustomerAgreementID() OptString {
+	return s.CustomerAgreementID
+}
+
+// GetFeatureCode returns the value of FeatureCode.
+func (s *GetBillingMeterUsageResponse) GetFeatureCode() OptString {
+	return s.FeatureCode
+}
+
+// GetUnitsGranted returns the value of UnitsGranted.
+func (s *GetBillingMeterUsageResponse) GetUnitsGranted() OptInt {
+	return s.UnitsGranted
+}
+
+// GetExpirationPolicyCode returns the value of ExpirationPolicyCode.
+func (s *GetBillingMeterUsageResponse) GetExpirationPolicyCode() OptGetBillingMeterUsageResponseExpirationPolicyCode {
+	return s.ExpirationPolicyCode
+}
+
+// GetCurrentUsage returns the value of CurrentUsage.
+func (s *GetBillingMeterUsageResponse) GetCurrentUsage() OptInt {
+	return s.CurrentUsage
+}
+
+// GetMeterUsages returns the value of MeterUsages.
+func (s *GetBillingMeterUsageResponse) GetMeterUsages() []GetBillingMeterUsageResponseMeterUsagesItem {
+	return s.MeterUsages
+}
+
+// SetCode sets the value of Code.
+func (s *GetBillingMeterUsageResponse) SetCode(val OptString) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *GetBillingMeterUsageResponse) SetMessage(val OptString) {
+	s.Message = val
+}
+
+// SetHasMore sets the value of HasMore.
+func (s *GetBillingMeterUsageResponse) SetHasMore(val OptBool) {
+	s.HasMore = val
+}
+
+// SetCustomerAgreementID sets the value of CustomerAgreementID.
+func (s *GetBillingMeterUsageResponse) SetCustomerAgreementID(val OptString) {
+	s.CustomerAgreementID = val
+}
+
+// SetFeatureCode sets the value of FeatureCode.
+func (s *GetBillingMeterUsageResponse) SetFeatureCode(val OptString) {
+	s.FeatureCode = val
+}
+
+// SetUnitsGranted sets the value of UnitsGranted.
+func (s *GetBillingMeterUsageResponse) SetUnitsGranted(val OptInt) {
+	s.UnitsGranted = val
+}
+
+// SetExpirationPolicyCode sets the value of ExpirationPolicyCode.
+func (s *GetBillingMeterUsageResponse) SetExpirationPolicyCode(val OptGetBillingMeterUsageResponseExpirationPolicyCode) {
+	s.ExpirationPolicyCode = val
+}
+
+// SetCurrentUsage sets the value of CurrentUsage.
+func (s *GetBillingMeterUsageResponse) SetCurrentUsage(val OptInt) {
+	s.CurrentUsage = val
+}
+
+// SetMeterUsages sets the value of MeterUsages.
+func (s *GetBillingMeterUsageResponse) SetMeterUsages(val []GetBillingMeterUsageResponseMeterUsagesItem) {
+	s.MeterUsages = val
+}
+
+func (*GetBillingMeterUsageResponse) getBillingMeterUsageRes() {}
+
+// Expiration policy of the latest current one-time purchase of this feature. Omitted for
+// plan-metered entitlements and when there is no current one-time grant.
+type GetBillingMeterUsageResponseExpirationPolicyCode string
+
+const (
+	GetBillingMeterUsageResponseExpirationPolicyCodeNone                     GetBillingMeterUsageResponseExpirationPolicyCode = "none"
+	GetBillingMeterUsageResponseExpirationPolicyCodeEndOfCurrentBillingCycle GetBillingMeterUsageResponseExpirationPolicyCode = "end_of_current_billing_cycle"
+)
+
+// AllValues returns all GetBillingMeterUsageResponseExpirationPolicyCode values.
+func (GetBillingMeterUsageResponseExpirationPolicyCode) AllValues() []GetBillingMeterUsageResponseExpirationPolicyCode {
+	return []GetBillingMeterUsageResponseExpirationPolicyCode{
+		GetBillingMeterUsageResponseExpirationPolicyCodeNone,
+		GetBillingMeterUsageResponseExpirationPolicyCodeEndOfCurrentBillingCycle,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s GetBillingMeterUsageResponseExpirationPolicyCode) MarshalText() ([]byte, error) {
+	switch s {
+	case GetBillingMeterUsageResponseExpirationPolicyCodeNone:
+		return []byte(s), nil
+	case GetBillingMeterUsageResponseExpirationPolicyCodeEndOfCurrentBillingCycle:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *GetBillingMeterUsageResponseExpirationPolicyCode) UnmarshalText(data []byte) error {
+	switch GetBillingMeterUsageResponseExpirationPolicyCode(data) {
+	case GetBillingMeterUsageResponseExpirationPolicyCodeNone:
+		*s = GetBillingMeterUsageResponseExpirationPolicyCodeNone
+		return nil
+	case GetBillingMeterUsageResponseExpirationPolicyCodeEndOfCurrentBillingCycle:
+		*s = GetBillingMeterUsageResponseExpirationPolicyCodeEndOfCurrentBillingCycle
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type GetBillingMeterUsageResponseMeterUsagesItem struct {
+	// The friendly id of the meter usage record.
+	ID OptString `json:"id"`
+	// The value recorded on this usage row.
+	MeterValue OptInt `json:"meter_value"`
+	// How this record updated the running total. `absolute` replaced it with meter_value. `delta` added
+	// meter_value to the last calculated total.
+	MeterTypeCode OptGetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode `json:"meter_type_code"`
+	// When this event happened, as supplied by the caller (or the server time if omitted). Stored only.
+	// Not used to calculate the running total.
+	MeterUsageTimestamp OptDateTime `json:"meter_usage_timestamp"`
+	// The current-billing-cycle running total after and including this record, using the same
+	// ingest-order absolute/delta rules as POST. Independent of the never-expires lifetime total.
+	CurrentCycleAbsoluteUsage OptNilInt `json:"current_cycle_absolute_usage"`
+}
+
+// GetID returns the value of ID.
+func (s *GetBillingMeterUsageResponseMeterUsagesItem) GetID() OptString {
+	return s.ID
+}
+
+// GetMeterValue returns the value of MeterValue.
+func (s *GetBillingMeterUsageResponseMeterUsagesItem) GetMeterValue() OptInt {
+	return s.MeterValue
+}
+
+// GetMeterTypeCode returns the value of MeterTypeCode.
+func (s *GetBillingMeterUsageResponseMeterUsagesItem) GetMeterTypeCode() OptGetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode {
+	return s.MeterTypeCode
+}
+
+// GetMeterUsageTimestamp returns the value of MeterUsageTimestamp.
+func (s *GetBillingMeterUsageResponseMeterUsagesItem) GetMeterUsageTimestamp() OptDateTime {
+	return s.MeterUsageTimestamp
+}
+
+// GetCurrentCycleAbsoluteUsage returns the value of CurrentCycleAbsoluteUsage.
+func (s *GetBillingMeterUsageResponseMeterUsagesItem) GetCurrentCycleAbsoluteUsage() OptNilInt {
+	return s.CurrentCycleAbsoluteUsage
+}
+
+// SetID sets the value of ID.
+func (s *GetBillingMeterUsageResponseMeterUsagesItem) SetID(val OptString) {
+	s.ID = val
+}
+
+// SetMeterValue sets the value of MeterValue.
+func (s *GetBillingMeterUsageResponseMeterUsagesItem) SetMeterValue(val OptInt) {
+	s.MeterValue = val
+}
+
+// SetMeterTypeCode sets the value of MeterTypeCode.
+func (s *GetBillingMeterUsageResponseMeterUsagesItem) SetMeterTypeCode(val OptGetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode) {
+	s.MeterTypeCode = val
+}
+
+// SetMeterUsageTimestamp sets the value of MeterUsageTimestamp.
+func (s *GetBillingMeterUsageResponseMeterUsagesItem) SetMeterUsageTimestamp(val OptDateTime) {
+	s.MeterUsageTimestamp = val
+}
+
+// SetCurrentCycleAbsoluteUsage sets the value of CurrentCycleAbsoluteUsage.
+func (s *GetBillingMeterUsageResponseMeterUsagesItem) SetCurrentCycleAbsoluteUsage(val OptNilInt) {
+	s.CurrentCycleAbsoluteUsage = val
+}
+
+// How this record updated the running total. `absolute` replaced it with meter_value. `delta` added
+// meter_value to the last calculated total.
+type GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode string
+
+const (
+	GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCodeAbsolute GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode = "absolute"
+	GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCodeDelta    GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode = "delta"
+)
+
+// AllValues returns all GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode values.
+func (GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode) AllValues() []GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode {
+	return []GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode{
+		GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCodeAbsolute,
+		GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCodeDelta,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode) MarshalText() ([]byte, error) {
+	switch s {
+	case GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCodeAbsolute:
+		return []byte(s), nil
+	case GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCodeDelta:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode) UnmarshalText(data []byte) error {
+	switch GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode(data) {
+	case GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCodeAbsolute:
+		*s = GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCodeAbsolute
+		return nil
+	case GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCodeDelta:
+		*s = GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCodeDelta
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type GetBillingMeterUsageTooManyRequests ErrorResponse
+
+func (*GetBillingMeterUsageTooManyRequests) getBillingMeterUsageRes() {}
+
+type GetBillingOneTimePurchasesBadRequest ErrorResponse
+
+func (*GetBillingOneTimePurchasesBadRequest) getBillingOneTimePurchasesRes() {}
+
+type GetBillingOneTimePurchasesForbidden ErrorResponse
+
+func (*GetBillingOneTimePurchasesForbidden) getBillingOneTimePurchasesRes() {}
+
+// Ref: #/components/schemas/get_billing_one_time_purchases_response
+type GetBillingOneTimePurchasesResponse struct {
+	// Response code.
+	Code OptString `json:"code"`
+	// Response message.
+	Message OptString `json:"message"`
+	// Whether more records exist.
+	HasMore OptBool `json:"has_more"`
+	// A list of current one-time purchases.
+	OneTimePurchases []GetBillingOneTimePurchasesResponseOneTimePurchasesItem `json:"one_time_purchases"`
+	// Per-feature totals for all current purchases matching the filters. Present only when
+	// feature_totals=true.
+	FeatureTotals []GetBillingOneTimePurchasesResponseFeatureTotalsItem `json:"feature_totals"`
+}
+
+// GetCode returns the value of Code.
+func (s *GetBillingOneTimePurchasesResponse) GetCode() OptString {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *GetBillingOneTimePurchasesResponse) GetMessage() OptString {
+	return s.Message
+}
+
+// GetHasMore returns the value of HasMore.
+func (s *GetBillingOneTimePurchasesResponse) GetHasMore() OptBool {
+	return s.HasMore
+}
+
+// GetOneTimePurchases returns the value of OneTimePurchases.
+func (s *GetBillingOneTimePurchasesResponse) GetOneTimePurchases() []GetBillingOneTimePurchasesResponseOneTimePurchasesItem {
+	return s.OneTimePurchases
+}
+
+// GetFeatureTotals returns the value of FeatureTotals.
+func (s *GetBillingOneTimePurchasesResponse) GetFeatureTotals() []GetBillingOneTimePurchasesResponseFeatureTotalsItem {
+	return s.FeatureTotals
+}
+
+// SetCode sets the value of Code.
+func (s *GetBillingOneTimePurchasesResponse) SetCode(val OptString) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *GetBillingOneTimePurchasesResponse) SetMessage(val OptString) {
+	s.Message = val
+}
+
+// SetHasMore sets the value of HasMore.
+func (s *GetBillingOneTimePurchasesResponse) SetHasMore(val OptBool) {
+	s.HasMore = val
+}
+
+// SetOneTimePurchases sets the value of OneTimePurchases.
+func (s *GetBillingOneTimePurchasesResponse) SetOneTimePurchases(val []GetBillingOneTimePurchasesResponseOneTimePurchasesItem) {
+	s.OneTimePurchases = val
+}
+
+// SetFeatureTotals sets the value of FeatureTotals.
+func (s *GetBillingOneTimePurchasesResponse) SetFeatureTotals(val []GetBillingOneTimePurchasesResponseFeatureTotalsItem) {
+	s.FeatureTotals = val
+}
+
+func (*GetBillingOneTimePurchasesResponse) getBillingOneTimePurchasesRes() {}
+
+type GetBillingOneTimePurchasesResponseFeatureTotalsItem struct {
+	// The friendly id of the billing agreement the purchases belong to.
+	AgreementID OptString `json:"agreement_id"`
+	// The feature code of the purchased one-time feature.
+	FeatureCode OptString `json:"feature_code"`
+	// The feature name of the purchased one-time feature.
+	FeatureName OptString `json:"feature_name"`
+	// The sum of units granted by current purchases of this feature. Null when any current purchase
+	// grants unlimited usage.
+	UnitsGranted OptNilInt `json:"units_granted"`
+	// The sum of amounts paid for current purchases of this feature, in major currency units.
+	Amount OptFloat64 `json:"amount"`
+	// The ISO currency code of the aggregated amount.
+	CurrencyCode OptString `json:"currency_code"`
+	// The number of current purchases included in this total.
+	PurchaseCount OptInt `json:"purchase_count"`
+	// When this feature was last purchased.
+	LastPurchasedOn OptDateTime `json:"last_purchased_on"`
+	// Expiry from the latest current purchase of this feature. Null when that purchase never expires.
+	ExpiresOn OptNilDateTime `json:"expires_on"`
+	// The expiration policy from the latest current purchase of this feature.
+	ExpirationPolicyCode OptGetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode `json:"expiration_policy_code"`
+	// Whether usage is reported against this purchased feature.
+	IsMetered OptBool `json:"is_metered"`
+	// The current billing cycle running total for this agreement and feature. Present only on metered
+	// features when the agreement has a current cycle. Same ingest-order absolute/delta rules as POST
+	// meter_usage, scoped to the current cycle. Resets when a new cycle starts.
+	CurrentBillingCycleUsage OptInt `json:"current_billing_cycle_usage"`
+	// The ingest-order lifetime running total for this agreement and feature. Absolute replaces it;
+	// delta adds to it. Includes every accepted record on the meter, including those reported before the
+	// first paid purchase. Does not reset when the billing cycle rolls. Present only on metered features.
+	//  Comparable to units_granted on this total. Same number as current_usage on GET/POST meter_usage
+	// when the latest current purchase never expires.
+	UsageSinceFirstPurchased OptInt `json:"usage_since_first_purchased"`
+}
+
+// GetAgreementID returns the value of AgreementID.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) GetAgreementID() OptString {
+	return s.AgreementID
+}
+
+// GetFeatureCode returns the value of FeatureCode.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) GetFeatureCode() OptString {
+	return s.FeatureCode
+}
+
+// GetFeatureName returns the value of FeatureName.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) GetFeatureName() OptString {
+	return s.FeatureName
+}
+
+// GetUnitsGranted returns the value of UnitsGranted.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) GetUnitsGranted() OptNilInt {
+	return s.UnitsGranted
+}
+
+// GetAmount returns the value of Amount.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) GetAmount() OptFloat64 {
+	return s.Amount
+}
+
+// GetCurrencyCode returns the value of CurrencyCode.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) GetCurrencyCode() OptString {
+	return s.CurrencyCode
+}
+
+// GetPurchaseCount returns the value of PurchaseCount.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) GetPurchaseCount() OptInt {
+	return s.PurchaseCount
+}
+
+// GetLastPurchasedOn returns the value of LastPurchasedOn.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) GetLastPurchasedOn() OptDateTime {
+	return s.LastPurchasedOn
+}
+
+// GetExpiresOn returns the value of ExpiresOn.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) GetExpiresOn() OptNilDateTime {
+	return s.ExpiresOn
+}
+
+// GetExpirationPolicyCode returns the value of ExpirationPolicyCode.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) GetExpirationPolicyCode() OptGetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode {
+	return s.ExpirationPolicyCode
+}
+
+// GetIsMetered returns the value of IsMetered.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) GetIsMetered() OptBool {
+	return s.IsMetered
+}
+
+// GetCurrentBillingCycleUsage returns the value of CurrentBillingCycleUsage.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) GetCurrentBillingCycleUsage() OptInt {
+	return s.CurrentBillingCycleUsage
+}
+
+// GetUsageSinceFirstPurchased returns the value of UsageSinceFirstPurchased.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) GetUsageSinceFirstPurchased() OptInt {
+	return s.UsageSinceFirstPurchased
+}
+
+// SetAgreementID sets the value of AgreementID.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) SetAgreementID(val OptString) {
+	s.AgreementID = val
+}
+
+// SetFeatureCode sets the value of FeatureCode.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) SetFeatureCode(val OptString) {
+	s.FeatureCode = val
+}
+
+// SetFeatureName sets the value of FeatureName.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) SetFeatureName(val OptString) {
+	s.FeatureName = val
+}
+
+// SetUnitsGranted sets the value of UnitsGranted.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) SetUnitsGranted(val OptNilInt) {
+	s.UnitsGranted = val
+}
+
+// SetAmount sets the value of Amount.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) SetAmount(val OptFloat64) {
+	s.Amount = val
+}
+
+// SetCurrencyCode sets the value of CurrencyCode.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) SetCurrencyCode(val OptString) {
+	s.CurrencyCode = val
+}
+
+// SetPurchaseCount sets the value of PurchaseCount.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) SetPurchaseCount(val OptInt) {
+	s.PurchaseCount = val
+}
+
+// SetLastPurchasedOn sets the value of LastPurchasedOn.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) SetLastPurchasedOn(val OptDateTime) {
+	s.LastPurchasedOn = val
+}
+
+// SetExpiresOn sets the value of ExpiresOn.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) SetExpiresOn(val OptNilDateTime) {
+	s.ExpiresOn = val
+}
+
+// SetExpirationPolicyCode sets the value of ExpirationPolicyCode.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) SetExpirationPolicyCode(val OptGetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode) {
+	s.ExpirationPolicyCode = val
+}
+
+// SetIsMetered sets the value of IsMetered.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) SetIsMetered(val OptBool) {
+	s.IsMetered = val
+}
+
+// SetCurrentBillingCycleUsage sets the value of CurrentBillingCycleUsage.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) SetCurrentBillingCycleUsage(val OptInt) {
+	s.CurrentBillingCycleUsage = val
+}
+
+// SetUsageSinceFirstPurchased sets the value of UsageSinceFirstPurchased.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) SetUsageSinceFirstPurchased(val OptInt) {
+	s.UsageSinceFirstPurchased = val
+}
+
+// The expiration policy from the latest current purchase of this feature.
+type GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode string
+
+const (
+	GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCodeNone                     GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode = "none"
+	GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCodeEndOfCurrentBillingCycle GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode = "end_of_current_billing_cycle"
+)
+
+// AllValues returns all GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode values.
+func (GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode) AllValues() []GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode {
+	return []GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode{
+		GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCodeNone,
+		GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCodeEndOfCurrentBillingCycle,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode) MarshalText() ([]byte, error) {
+	switch s {
+	case GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCodeNone:
+		return []byte(s), nil
+	case GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCodeEndOfCurrentBillingCycle:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode) UnmarshalText(data []byte) error {
+	switch GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode(data) {
+	case GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCodeNone:
+		*s = GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCodeNone
+		return nil
+	case GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCodeEndOfCurrentBillingCycle:
+		*s = GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCodeEndOfCurrentBillingCycle
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type GetBillingOneTimePurchasesResponseOneTimePurchasesItem struct {
+	// The friendly id of the one-time purchase.
+	ID OptString `json:"id"`
+	// The friendly id of the billing agreement the purchase belongs to.
+	AgreementID OptString `json:"agreement_id"`
+	// The feature code of the purchased one-time feature.
+	FeatureCode OptString `json:"feature_code"`
+	// The feature name of the purchased one-time feature.
+	FeatureName OptString `json:"feature_name"`
+	// The number of units granted by this purchase. Null when the purchase grants unlimited usage.
+	UnitsGranted OptNilInt `json:"units_granted"`
+	// The amount paid for this purchase, in major currency units.
+	Amount OptFloat64 `json:"amount"`
+	// The ISO currency code of the amount paid.
+	CurrencyCode OptString `json:"currency_code"`
+	// When the purchase was paid.
+	PurchasedOn OptDateTime `json:"purchased_on"`
+	// When the purchase expires. Null when the purchase never expires.
+	ExpiresOn OptNilDateTime `json:"expires_on"`
+	// The expiration policy captured at purchase time.
+	ExpirationPolicyCode OptGetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode `json:"expiration_policy_code"`
+	// Whether usage is reported against this purchased feature.
+	IsMetered OptBool `json:"is_metered"`
+}
+
+// GetID returns the value of ID.
+func (s *GetBillingOneTimePurchasesResponseOneTimePurchasesItem) GetID() OptString {
+	return s.ID
+}
+
+// GetAgreementID returns the value of AgreementID.
+func (s *GetBillingOneTimePurchasesResponseOneTimePurchasesItem) GetAgreementID() OptString {
+	return s.AgreementID
+}
+
+// GetFeatureCode returns the value of FeatureCode.
+func (s *GetBillingOneTimePurchasesResponseOneTimePurchasesItem) GetFeatureCode() OptString {
+	return s.FeatureCode
+}
+
+// GetFeatureName returns the value of FeatureName.
+func (s *GetBillingOneTimePurchasesResponseOneTimePurchasesItem) GetFeatureName() OptString {
+	return s.FeatureName
+}
+
+// GetUnitsGranted returns the value of UnitsGranted.
+func (s *GetBillingOneTimePurchasesResponseOneTimePurchasesItem) GetUnitsGranted() OptNilInt {
+	return s.UnitsGranted
+}
+
+// GetAmount returns the value of Amount.
+func (s *GetBillingOneTimePurchasesResponseOneTimePurchasesItem) GetAmount() OptFloat64 {
+	return s.Amount
+}
+
+// GetCurrencyCode returns the value of CurrencyCode.
+func (s *GetBillingOneTimePurchasesResponseOneTimePurchasesItem) GetCurrencyCode() OptString {
+	return s.CurrencyCode
+}
+
+// GetPurchasedOn returns the value of PurchasedOn.
+func (s *GetBillingOneTimePurchasesResponseOneTimePurchasesItem) GetPurchasedOn() OptDateTime {
+	return s.PurchasedOn
+}
+
+// GetExpiresOn returns the value of ExpiresOn.
+func (s *GetBillingOneTimePurchasesResponseOneTimePurchasesItem) GetExpiresOn() OptNilDateTime {
+	return s.ExpiresOn
+}
+
+// GetExpirationPolicyCode returns the value of ExpirationPolicyCode.
+func (s *GetBillingOneTimePurchasesResponseOneTimePurchasesItem) GetExpirationPolicyCode() OptGetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode {
+	return s.ExpirationPolicyCode
+}
+
+// GetIsMetered returns the value of IsMetered.
+func (s *GetBillingOneTimePurchasesResponseOneTimePurchasesItem) GetIsMetered() OptBool {
+	return s.IsMetered
+}
+
+// SetID sets the value of ID.
+func (s *GetBillingOneTimePurchasesResponseOneTimePurchasesItem) SetID(val OptString) {
+	s.ID = val
+}
+
+// SetAgreementID sets the value of AgreementID.
+func (s *GetBillingOneTimePurchasesResponseOneTimePurchasesItem) SetAgreementID(val OptString) {
+	s.AgreementID = val
+}
+
+// SetFeatureCode sets the value of FeatureCode.
+func (s *GetBillingOneTimePurchasesResponseOneTimePurchasesItem) SetFeatureCode(val OptString) {
+	s.FeatureCode = val
+}
+
+// SetFeatureName sets the value of FeatureName.
+func (s *GetBillingOneTimePurchasesResponseOneTimePurchasesItem) SetFeatureName(val OptString) {
+	s.FeatureName = val
+}
+
+// SetUnitsGranted sets the value of UnitsGranted.
+func (s *GetBillingOneTimePurchasesResponseOneTimePurchasesItem) SetUnitsGranted(val OptNilInt) {
+	s.UnitsGranted = val
+}
+
+// SetAmount sets the value of Amount.
+func (s *GetBillingOneTimePurchasesResponseOneTimePurchasesItem) SetAmount(val OptFloat64) {
+	s.Amount = val
+}
+
+// SetCurrencyCode sets the value of CurrencyCode.
+func (s *GetBillingOneTimePurchasesResponseOneTimePurchasesItem) SetCurrencyCode(val OptString) {
+	s.CurrencyCode = val
+}
+
+// SetPurchasedOn sets the value of PurchasedOn.
+func (s *GetBillingOneTimePurchasesResponseOneTimePurchasesItem) SetPurchasedOn(val OptDateTime) {
+	s.PurchasedOn = val
+}
+
+// SetExpiresOn sets the value of ExpiresOn.
+func (s *GetBillingOneTimePurchasesResponseOneTimePurchasesItem) SetExpiresOn(val OptNilDateTime) {
+	s.ExpiresOn = val
+}
+
+// SetExpirationPolicyCode sets the value of ExpirationPolicyCode.
+func (s *GetBillingOneTimePurchasesResponseOneTimePurchasesItem) SetExpirationPolicyCode(val OptGetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode) {
+	s.ExpirationPolicyCode = val
+}
+
+// SetIsMetered sets the value of IsMetered.
+func (s *GetBillingOneTimePurchasesResponseOneTimePurchasesItem) SetIsMetered(val OptBool) {
+	s.IsMetered = val
+}
+
+// The expiration policy captured at purchase time.
+type GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode string
+
+const (
+	GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCodeNone                     GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode = "none"
+	GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCodeEndOfCurrentBillingCycle GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode = "end_of_current_billing_cycle"
+)
+
+// AllValues returns all GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode values.
+func (GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode) AllValues() []GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode {
+	return []GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode{
+		GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCodeNone,
+		GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCodeEndOfCurrentBillingCycle,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode) MarshalText() ([]byte, error) {
+	switch s {
+	case GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCodeNone:
+		return []byte(s), nil
+	case GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCodeEndOfCurrentBillingCycle:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode) UnmarshalText(data []byte) error {
+	switch GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode(data) {
+	case GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCodeNone:
+		*s = GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCodeNone
+		return nil
+	case GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCodeEndOfCurrentBillingCycle:
+		*s = GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCodeEndOfCurrentBillingCycle
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// GetBillingOneTimePurchasesTooManyRequests is response for GetBillingOneTimePurchases operation.
+type GetBillingOneTimePurchasesTooManyRequests struct{}
+
+func (*GetBillingOneTimePurchasesTooManyRequests) getBillingOneTimePurchasesRes() {}
 
 type GetBusinessBadRequest ErrorResponse
 
@@ -10175,6 +13282,14 @@ type GetEventTypesTooManyRequests struct{}
 
 func (*GetEventTypesTooManyRequests) getEventTypesRes() {}
 
+type GetIdentitiesBadRequest ErrorResponse
+
+func (*GetIdentitiesBadRequest) getIdentitiesRes() {}
+
+type GetIdentitiesForbidden ErrorResponse
+
+func (*GetIdentitiesForbidden) getIdentitiesRes() {}
+
 // Ref: #/components/schemas/get_identities_response
 type GetIdentitiesResponse struct {
 	// Response code.
@@ -10227,6 +13342,10 @@ func (s *GetIdentitiesResponse) SetHasMore(val OptBool) {
 }
 
 func (*GetIdentitiesResponse) getUserIdentitiesRes() {}
+
+type GetIdentitiesTooManyRequests ErrorResponse
+
+func (*GetIdentitiesTooManyRequests) getIdentitiesRes() {}
 
 type GetIdentityBadRequest ErrorResponse
 
@@ -10837,6 +13956,143 @@ type GetOrganizationInvitesTooManyRequests ErrorResponse
 
 func (*GetOrganizationInvitesTooManyRequests) getOrganizationInvitesRes() {}
 
+type GetOrganizationMFABadRequest ErrorResponse
+
+func (*GetOrganizationMFABadRequest) getOrganizationMFARes() {}
+
+type GetOrganizationMFAForbidden ErrorResponse
+
+func (*GetOrganizationMFAForbidden) getOrganizationMFARes() {}
+
+// Merged schema.
+type GetOrganizationMFAOK struct {
+	Message OptString `json:"message"`
+	Code    OptString `json:"code"`
+	// Whether sign-in requires organization MFA. True when the organization has advanced organizations
+	// enabled and at least one MFA factor.
+	IsMfaEnforced OptBool `json:"is_mfa_enforced"`
+	// The MFA methods enabled for this organization.
+	EnabledFactors []GetOrganizationMFAOKEnabledFactorsItem `json:"enabled_factors"`
+	// Whether recovery codes are shown to users during MFA setup for this organization.
+	IsRecoveryCodesEnabled OptBool `json:"is_recovery_codes_enabled"`
+	// IDs of the enterprise connections whose users are not required to use MFA for this organization.
+	ExemptEnterpriseConnections []string `json:"exempt_enterprise_connections"`
+}
+
+// GetMessage returns the value of Message.
+func (s *GetOrganizationMFAOK) GetMessage() OptString {
+	return s.Message
+}
+
+// GetCode returns the value of Code.
+func (s *GetOrganizationMFAOK) GetCode() OptString {
+	return s.Code
+}
+
+// GetIsMfaEnforced returns the value of IsMfaEnforced.
+func (s *GetOrganizationMFAOK) GetIsMfaEnforced() OptBool {
+	return s.IsMfaEnforced
+}
+
+// GetEnabledFactors returns the value of EnabledFactors.
+func (s *GetOrganizationMFAOK) GetEnabledFactors() []GetOrganizationMFAOKEnabledFactorsItem {
+	return s.EnabledFactors
+}
+
+// GetIsRecoveryCodesEnabled returns the value of IsRecoveryCodesEnabled.
+func (s *GetOrganizationMFAOK) GetIsRecoveryCodesEnabled() OptBool {
+	return s.IsRecoveryCodesEnabled
+}
+
+// GetExemptEnterpriseConnections returns the value of ExemptEnterpriseConnections.
+func (s *GetOrganizationMFAOK) GetExemptEnterpriseConnections() []string {
+	return s.ExemptEnterpriseConnections
+}
+
+// SetMessage sets the value of Message.
+func (s *GetOrganizationMFAOK) SetMessage(val OptString) {
+	s.Message = val
+}
+
+// SetCode sets the value of Code.
+func (s *GetOrganizationMFAOK) SetCode(val OptString) {
+	s.Code = val
+}
+
+// SetIsMfaEnforced sets the value of IsMfaEnforced.
+func (s *GetOrganizationMFAOK) SetIsMfaEnforced(val OptBool) {
+	s.IsMfaEnforced = val
+}
+
+// SetEnabledFactors sets the value of EnabledFactors.
+func (s *GetOrganizationMFAOK) SetEnabledFactors(val []GetOrganizationMFAOKEnabledFactorsItem) {
+	s.EnabledFactors = val
+}
+
+// SetIsRecoveryCodesEnabled sets the value of IsRecoveryCodesEnabled.
+func (s *GetOrganizationMFAOK) SetIsRecoveryCodesEnabled(val OptBool) {
+	s.IsRecoveryCodesEnabled = val
+}
+
+// SetExemptEnterpriseConnections sets the value of ExemptEnterpriseConnections.
+func (s *GetOrganizationMFAOK) SetExemptEnterpriseConnections(val []string) {
+	s.ExemptEnterpriseConnections = val
+}
+
+func (*GetOrganizationMFAOK) getOrganizationMFARes() {}
+
+type GetOrganizationMFAOKEnabledFactorsItem string
+
+const (
+	GetOrganizationMFAOKEnabledFactorsItemMfaEmail            GetOrganizationMFAOKEnabledFactorsItem = "mfa:email"
+	GetOrganizationMFAOKEnabledFactorsItemMfaSMS              GetOrganizationMFAOKEnabledFactorsItem = "mfa:sms"
+	GetOrganizationMFAOKEnabledFactorsItemMfaAuthenticatorApp GetOrganizationMFAOKEnabledFactorsItem = "mfa:authenticator_app"
+)
+
+// AllValues returns all GetOrganizationMFAOKEnabledFactorsItem values.
+func (GetOrganizationMFAOKEnabledFactorsItem) AllValues() []GetOrganizationMFAOKEnabledFactorsItem {
+	return []GetOrganizationMFAOKEnabledFactorsItem{
+		GetOrganizationMFAOKEnabledFactorsItemMfaEmail,
+		GetOrganizationMFAOKEnabledFactorsItemMfaSMS,
+		GetOrganizationMFAOKEnabledFactorsItemMfaAuthenticatorApp,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s GetOrganizationMFAOKEnabledFactorsItem) MarshalText() ([]byte, error) {
+	switch s {
+	case GetOrganizationMFAOKEnabledFactorsItemMfaEmail:
+		return []byte(s), nil
+	case GetOrganizationMFAOKEnabledFactorsItemMfaSMS:
+		return []byte(s), nil
+	case GetOrganizationMFAOKEnabledFactorsItemMfaAuthenticatorApp:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *GetOrganizationMFAOKEnabledFactorsItem) UnmarshalText(data []byte) error {
+	switch GetOrganizationMFAOKEnabledFactorsItem(data) {
+	case GetOrganizationMFAOKEnabledFactorsItemMfaEmail:
+		*s = GetOrganizationMFAOKEnabledFactorsItemMfaEmail
+		return nil
+	case GetOrganizationMFAOKEnabledFactorsItemMfaSMS:
+		*s = GetOrganizationMFAOKEnabledFactorsItemMfaSMS
+		return nil
+	case GetOrganizationMFAOKEnabledFactorsItemMfaAuthenticatorApp:
+		*s = GetOrganizationMFAOKEnabledFactorsItemMfaAuthenticatorApp
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type GetOrganizationMFATooManyRequests ErrorResponse
+
+func (*GetOrganizationMFATooManyRequests) getOrganizationMFARes() {}
+
 type GetOrganizationPasskeyBadRequest ErrorResponse
 
 func (*GetOrganizationPasskeyBadRequest) getOrganizationPasskeyRes() {}
@@ -11022,6 +14278,187 @@ func (s *GetOrganizationPasskeyOKPolicy) UnmarshalText(data []byte) error {
 type GetOrganizationPasskeyTooManyRequests ErrorResponse
 
 func (*GetOrganizationPasskeyTooManyRequests) getOrganizationPasskeyRes() {}
+
+// GetOrganizationPermissionForbidden is response for GetOrganizationPermission operation.
+type GetOrganizationPermissionForbidden struct{}
+
+func (*GetOrganizationPermissionForbidden) getOrganizationPermissionRes() {}
+
+// Ref: #/components/schemas/get_organization_permission_response
+type GetOrganizationPermissionResponse struct {
+	// Response code.
+	Code OptString `json:"code"`
+	// Response message.
+	Message    OptString                 `json:"message"`
+	Permission OptOrganizationPermission `json:"permission"`
+}
+
+// GetCode returns the value of Code.
+func (s *GetOrganizationPermissionResponse) GetCode() OptString {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *GetOrganizationPermissionResponse) GetMessage() OptString {
+	return s.Message
+}
+
+// GetPermission returns the value of Permission.
+func (s *GetOrganizationPermissionResponse) GetPermission() OptOrganizationPermission {
+	return s.Permission
+}
+
+// SetCode sets the value of Code.
+func (s *GetOrganizationPermissionResponse) SetCode(val OptString) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *GetOrganizationPermissionResponse) SetMessage(val OptString) {
+	s.Message = val
+}
+
+// SetPermission sets the value of Permission.
+func (s *GetOrganizationPermissionResponse) SetPermission(val OptOrganizationPermission) {
+	s.Permission = val
+}
+
+func (*GetOrganizationPermissionResponse) getOrganizationPermissionRes() {}
+
+// GetOrganizationPermissionTooManyRequests is response for GetOrganizationPermission operation.
+type GetOrganizationPermissionTooManyRequests struct{}
+
+func (*GetOrganizationPermissionTooManyRequests) getOrganizationPermissionRes() {}
+
+// GetOrganizationPermissionsForbidden is response for GetOrganizationPermissions operation.
+type GetOrganizationPermissionsForbidden struct{}
+
+func (*GetOrganizationPermissionsForbidden) getOrganizationPermissionsRes() {}
+
+// Ref: #/components/schemas/get_organization_permissions_response
+type GetOrganizationPermissionsResponse struct {
+	// Response code.
+	Code OptString `json:"code"`
+	// Response message.
+	Message     OptString                `json:"message"`
+	Permissions []OrganizationPermission `json:"permissions"`
+	// Whether more permissions are available after this page.
+	HasMore OptBool `json:"has_more"`
+	// Pass as `next_token` to get the next page. Null on the last page.
+	NextToken OptNilString `json:"next_token"`
+}
+
+// GetCode returns the value of Code.
+func (s *GetOrganizationPermissionsResponse) GetCode() OptString {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *GetOrganizationPermissionsResponse) GetMessage() OptString {
+	return s.Message
+}
+
+// GetPermissions returns the value of Permissions.
+func (s *GetOrganizationPermissionsResponse) GetPermissions() []OrganizationPermission {
+	return s.Permissions
+}
+
+// GetHasMore returns the value of HasMore.
+func (s *GetOrganizationPermissionsResponse) GetHasMore() OptBool {
+	return s.HasMore
+}
+
+// GetNextToken returns the value of NextToken.
+func (s *GetOrganizationPermissionsResponse) GetNextToken() OptNilString {
+	return s.NextToken
+}
+
+// SetCode sets the value of Code.
+func (s *GetOrganizationPermissionsResponse) SetCode(val OptString) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *GetOrganizationPermissionsResponse) SetMessage(val OptString) {
+	s.Message = val
+}
+
+// SetPermissions sets the value of Permissions.
+func (s *GetOrganizationPermissionsResponse) SetPermissions(val []OrganizationPermission) {
+	s.Permissions = val
+}
+
+// SetHasMore sets the value of HasMore.
+func (s *GetOrganizationPermissionsResponse) SetHasMore(val OptBool) {
+	s.HasMore = val
+}
+
+// SetNextToken sets the value of NextToken.
+func (s *GetOrganizationPermissionsResponse) SetNextToken(val OptNilString) {
+	s.NextToken = val
+}
+
+func (*GetOrganizationPermissionsResponse) getOrganizationPermissionsRes() {}
+
+type GetOrganizationPermissionsSort string
+
+const (
+	GetOrganizationPermissionsSortNameAsc  GetOrganizationPermissionsSort = "name_asc"
+	GetOrganizationPermissionsSortNameDesc GetOrganizationPermissionsSort = "name_desc"
+	GetOrganizationPermissionsSortKeyAsc   GetOrganizationPermissionsSort = "key_asc"
+	GetOrganizationPermissionsSortKeyDesc  GetOrganizationPermissionsSort = "key_desc"
+)
+
+// AllValues returns all GetOrganizationPermissionsSort values.
+func (GetOrganizationPermissionsSort) AllValues() []GetOrganizationPermissionsSort {
+	return []GetOrganizationPermissionsSort{
+		GetOrganizationPermissionsSortNameAsc,
+		GetOrganizationPermissionsSortNameDesc,
+		GetOrganizationPermissionsSortKeyAsc,
+		GetOrganizationPermissionsSortKeyDesc,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s GetOrganizationPermissionsSort) MarshalText() ([]byte, error) {
+	switch s {
+	case GetOrganizationPermissionsSortNameAsc:
+		return []byte(s), nil
+	case GetOrganizationPermissionsSortNameDesc:
+		return []byte(s), nil
+	case GetOrganizationPermissionsSortKeyAsc:
+		return []byte(s), nil
+	case GetOrganizationPermissionsSortKeyDesc:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *GetOrganizationPermissionsSort) UnmarshalText(data []byte) error {
+	switch GetOrganizationPermissionsSort(data) {
+	case GetOrganizationPermissionsSortNameAsc:
+		*s = GetOrganizationPermissionsSortNameAsc
+		return nil
+	case GetOrganizationPermissionsSortNameDesc:
+		*s = GetOrganizationPermissionsSortNameDesc
+		return nil
+	case GetOrganizationPermissionsSortKeyAsc:
+		*s = GetOrganizationPermissionsSortKeyAsc
+		return nil
+	case GetOrganizationPermissionsSortKeyDesc:
+		*s = GetOrganizationPermissionsSortKeyDesc
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// GetOrganizationPermissionsTooManyRequests is response for GetOrganizationPermissions operation.
+type GetOrganizationPermissionsTooManyRequests struct{}
+
+func (*GetOrganizationPermissionsTooManyRequests) getOrganizationPermissionsRes() {}
 
 // GetOrganizationPropertyValuesForbidden is response for GetOrganizationPropertyValues operation.
 type GetOrganizationPropertyValuesForbidden struct{}
@@ -11923,6 +15360,57 @@ type GetOrganizationRoleActiveUsersCountTooManyRequests struct{}
 
 func (*GetOrganizationRoleActiveUsersCountTooManyRequests) getOrganizationRoleActiveUsersCountRes() {}
 
+// GetOrganizationRoleForbidden is response for GetOrganizationRole operation.
+type GetOrganizationRoleForbidden struct{}
+
+func (*GetOrganizationRoleForbidden) getOrganizationRoleRes() {}
+
+// Ref: #/components/schemas/get_organization_role_response
+type GetOrganizationRoleResponse struct {
+	// Response code.
+	Code OptString `json:"code"`
+	// Response message.
+	Message OptString           `json:"message"`
+	Role    OptOrganizationRole `json:"role"`
+}
+
+// GetCode returns the value of Code.
+func (s *GetOrganizationRoleResponse) GetCode() OptString {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *GetOrganizationRoleResponse) GetMessage() OptString {
+	return s.Message
+}
+
+// GetRole returns the value of Role.
+func (s *GetOrganizationRoleResponse) GetRole() OptOrganizationRole {
+	return s.Role
+}
+
+// SetCode sets the value of Code.
+func (s *GetOrganizationRoleResponse) SetCode(val OptString) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *GetOrganizationRoleResponse) SetMessage(val OptString) {
+	s.Message = val
+}
+
+// SetRole sets the value of Role.
+func (s *GetOrganizationRoleResponse) SetRole(val OptOrganizationRole) {
+	s.Role = val
+}
+
+func (*GetOrganizationRoleResponse) getOrganizationRoleRes() {}
+
+// GetOrganizationRoleTooManyRequests is response for GetOrganizationRole operation.
+type GetOrganizationRoleTooManyRequests struct{}
+
+func (*GetOrganizationRoleTooManyRequests) getOrganizationRoleRes() {}
+
 // GetOrganizationRoleUsersCountForbidden is response for GetOrganizationRoleUsersCount operation.
 type GetOrganizationRoleUsersCountForbidden struct{}
 
@@ -12052,6 +15540,136 @@ func (s *GetOrganizationRoleUsersResponseUsersItem) SetID(val OptString) {
 type GetOrganizationRoleUsersTooManyRequests struct{}
 
 func (*GetOrganizationRoleUsersTooManyRequests) getOrganizationRoleUsersRes() {}
+
+// GetOrganizationRolesForbidden is response for GetOrganizationRoles operation.
+type GetOrganizationRolesForbidden struct{}
+
+func (*GetOrganizationRolesForbidden) getOrganizationRolesRes() {}
+
+// Ref: #/components/schemas/get_organization_roles_response
+type GetOrganizationRolesResponse struct {
+	// Response code.
+	Code OptString `json:"code"`
+	// Response message.
+	Message OptString          `json:"message"`
+	Roles   []OrganizationRole `json:"roles"`
+	// Whether more roles are available after this page.
+	HasMore OptBool `json:"has_more"`
+	// Pass as `next_token` to get the next page. Null on the last page.
+	NextToken OptNilString `json:"next_token"`
+}
+
+// GetCode returns the value of Code.
+func (s *GetOrganizationRolesResponse) GetCode() OptString {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *GetOrganizationRolesResponse) GetMessage() OptString {
+	return s.Message
+}
+
+// GetRoles returns the value of Roles.
+func (s *GetOrganizationRolesResponse) GetRoles() []OrganizationRole {
+	return s.Roles
+}
+
+// GetHasMore returns the value of HasMore.
+func (s *GetOrganizationRolesResponse) GetHasMore() OptBool {
+	return s.HasMore
+}
+
+// GetNextToken returns the value of NextToken.
+func (s *GetOrganizationRolesResponse) GetNextToken() OptNilString {
+	return s.NextToken
+}
+
+// SetCode sets the value of Code.
+func (s *GetOrganizationRolesResponse) SetCode(val OptString) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *GetOrganizationRolesResponse) SetMessage(val OptString) {
+	s.Message = val
+}
+
+// SetRoles sets the value of Roles.
+func (s *GetOrganizationRolesResponse) SetRoles(val []OrganizationRole) {
+	s.Roles = val
+}
+
+// SetHasMore sets the value of HasMore.
+func (s *GetOrganizationRolesResponse) SetHasMore(val OptBool) {
+	s.HasMore = val
+}
+
+// SetNextToken sets the value of NextToken.
+func (s *GetOrganizationRolesResponse) SetNextToken(val OptNilString) {
+	s.NextToken = val
+}
+
+func (*GetOrganizationRolesResponse) getOrganizationRolesRes() {}
+
+type GetOrganizationRolesSort string
+
+const (
+	GetOrganizationRolesSortNameAsc  GetOrganizationRolesSort = "name_asc"
+	GetOrganizationRolesSortNameDesc GetOrganizationRolesSort = "name_desc"
+	GetOrganizationRolesSortKeyAsc   GetOrganizationRolesSort = "key_asc"
+	GetOrganizationRolesSortKeyDesc  GetOrganizationRolesSort = "key_desc"
+)
+
+// AllValues returns all GetOrganizationRolesSort values.
+func (GetOrganizationRolesSort) AllValues() []GetOrganizationRolesSort {
+	return []GetOrganizationRolesSort{
+		GetOrganizationRolesSortNameAsc,
+		GetOrganizationRolesSortNameDesc,
+		GetOrganizationRolesSortKeyAsc,
+		GetOrganizationRolesSortKeyDesc,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s GetOrganizationRolesSort) MarshalText() ([]byte, error) {
+	switch s {
+	case GetOrganizationRolesSortNameAsc:
+		return []byte(s), nil
+	case GetOrganizationRolesSortNameDesc:
+		return []byte(s), nil
+	case GetOrganizationRolesSortKeyAsc:
+		return []byte(s), nil
+	case GetOrganizationRolesSortKeyDesc:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *GetOrganizationRolesSort) UnmarshalText(data []byte) error {
+	switch GetOrganizationRolesSort(data) {
+	case GetOrganizationRolesSortNameAsc:
+		*s = GetOrganizationRolesSortNameAsc
+		return nil
+	case GetOrganizationRolesSortNameDesc:
+		*s = GetOrganizationRolesSortNameDesc
+		return nil
+	case GetOrganizationRolesSortKeyAsc:
+		*s = GetOrganizationRolesSortKeyAsc
+		return nil
+	case GetOrganizationRolesSortKeyDesc:
+		*s = GetOrganizationRolesSortKeyDesc
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// GetOrganizationRolesTooManyRequests is response for GetOrganizationRoles operation.
+type GetOrganizationRolesTooManyRequests struct{}
+
+func (*GetOrganizationRolesTooManyRequests) getOrganizationRolesRes() {}
 
 type GetOrganizationTooManyRequests ErrorResponse
 
@@ -14082,23 +17700,202 @@ func (s *GetWebhooksResponse) SetWebhooks(val []Webhook) {
 
 func (*GetWebhooksResponse) getWebHooksRes() {}
 
+// Ref: #/components/schemas/identities_response
+type IdentitiesResponse struct {
+	// Response code.
+	Code OptString `json:"code"`
+	// Response message.
+	Message    OptString                          `json:"message"`
+	Identities []IdentitiesResponseIdentitiesItem `json:"identities"`
+}
+
+// GetCode returns the value of Code.
+func (s *IdentitiesResponse) GetCode() OptString {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *IdentitiesResponse) GetMessage() OptString {
+	return s.Message
+}
+
+// GetIdentities returns the value of Identities.
+func (s *IdentitiesResponse) GetIdentities() []IdentitiesResponseIdentitiesItem {
+	return s.Identities
+}
+
+// SetCode sets the value of Code.
+func (s *IdentitiesResponse) SetCode(val OptString) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *IdentitiesResponse) SetMessage(val OptString) {
+	s.Message = val
+}
+
+// SetIdentities sets the value of Identities.
+func (s *IdentitiesResponse) SetIdentities(val []IdentitiesResponseIdentitiesItem) {
+	s.Identities = val
+}
+
+func (*IdentitiesResponse) getIdentitiesRes() {}
+
+// Merged schema.
+type IdentitiesResponseIdentitiesItem struct {
+	// The unique ID for the identity.
+	ID OptString `json:"id"`
+	// The type of identity.
+	Type OptString `json:"type"`
+	// Whether the identity is confirmed. Null for identity types that do not record confirmation, such
+	// as username.
+	IsConfirmed OptNilBool `json:"is_confirmed"`
+	// Date of user creation in ISO 8601 format.
+	CreatedOn OptString `json:"created_on"`
+	// Date of last login in ISO 8601 format. Null if the identity has never been used to sign in.
+	LastLoginOn OptNilString `json:"last_login_on"`
+	TotalLogins OptInt       `json:"total_logins"`
+	// The value of the identity.
+	Name OptString `json:"name"`
+	// The associated email of the identity. Null for phone and username identities.
+	Email OptNilString `json:"email"`
+	// The social or enterprise connection ID associated with the identity. Null for email, phone,
+	// username, and passkey identities.
+	ConnectionID OptNilString `json:"connection_id"`
+	// Whether the identity is the primary identity for the user.
+	IsPrimary OptNilBool `json:"is_primary"`
+	// The unique ID of the user the identity belongs to.
+	UserID OptString `json:"user_id"`
+}
+
+// GetID returns the value of ID.
+func (s *IdentitiesResponseIdentitiesItem) GetID() OptString {
+	return s.ID
+}
+
+// GetType returns the value of Type.
+func (s *IdentitiesResponseIdentitiesItem) GetType() OptString {
+	return s.Type
+}
+
+// GetIsConfirmed returns the value of IsConfirmed.
+func (s *IdentitiesResponseIdentitiesItem) GetIsConfirmed() OptNilBool {
+	return s.IsConfirmed
+}
+
+// GetCreatedOn returns the value of CreatedOn.
+func (s *IdentitiesResponseIdentitiesItem) GetCreatedOn() OptString {
+	return s.CreatedOn
+}
+
+// GetLastLoginOn returns the value of LastLoginOn.
+func (s *IdentitiesResponseIdentitiesItem) GetLastLoginOn() OptNilString {
+	return s.LastLoginOn
+}
+
+// GetTotalLogins returns the value of TotalLogins.
+func (s *IdentitiesResponseIdentitiesItem) GetTotalLogins() OptInt {
+	return s.TotalLogins
+}
+
+// GetName returns the value of Name.
+func (s *IdentitiesResponseIdentitiesItem) GetName() OptString {
+	return s.Name
+}
+
+// GetEmail returns the value of Email.
+func (s *IdentitiesResponseIdentitiesItem) GetEmail() OptNilString {
+	return s.Email
+}
+
+// GetConnectionID returns the value of ConnectionID.
+func (s *IdentitiesResponseIdentitiesItem) GetConnectionID() OptNilString {
+	return s.ConnectionID
+}
+
+// GetIsPrimary returns the value of IsPrimary.
+func (s *IdentitiesResponseIdentitiesItem) GetIsPrimary() OptNilBool {
+	return s.IsPrimary
+}
+
+// GetUserID returns the value of UserID.
+func (s *IdentitiesResponseIdentitiesItem) GetUserID() OptString {
+	return s.UserID
+}
+
+// SetID sets the value of ID.
+func (s *IdentitiesResponseIdentitiesItem) SetID(val OptString) {
+	s.ID = val
+}
+
+// SetType sets the value of Type.
+func (s *IdentitiesResponseIdentitiesItem) SetType(val OptString) {
+	s.Type = val
+}
+
+// SetIsConfirmed sets the value of IsConfirmed.
+func (s *IdentitiesResponseIdentitiesItem) SetIsConfirmed(val OptNilBool) {
+	s.IsConfirmed = val
+}
+
+// SetCreatedOn sets the value of CreatedOn.
+func (s *IdentitiesResponseIdentitiesItem) SetCreatedOn(val OptString) {
+	s.CreatedOn = val
+}
+
+// SetLastLoginOn sets the value of LastLoginOn.
+func (s *IdentitiesResponseIdentitiesItem) SetLastLoginOn(val OptNilString) {
+	s.LastLoginOn = val
+}
+
+// SetTotalLogins sets the value of TotalLogins.
+func (s *IdentitiesResponseIdentitiesItem) SetTotalLogins(val OptInt) {
+	s.TotalLogins = val
+}
+
+// SetName sets the value of Name.
+func (s *IdentitiesResponseIdentitiesItem) SetName(val OptString) {
+	s.Name = val
+}
+
+// SetEmail sets the value of Email.
+func (s *IdentitiesResponseIdentitiesItem) SetEmail(val OptNilString) {
+	s.Email = val
+}
+
+// SetConnectionID sets the value of ConnectionID.
+func (s *IdentitiesResponseIdentitiesItem) SetConnectionID(val OptNilString) {
+	s.ConnectionID = val
+}
+
+// SetIsPrimary sets the value of IsPrimary.
+func (s *IdentitiesResponseIdentitiesItem) SetIsPrimary(val OptNilBool) {
+	s.IsPrimary = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *IdentitiesResponseIdentitiesItem) SetUserID(val OptString) {
+	s.UserID = val
+}
+
 // Ref: #/components/schemas/identity
 type Identity struct {
 	// The unique ID for the identity.
 	ID OptString `json:"id"`
 	// The type of identity.
 	Type OptString `json:"type"`
-	// Whether the identity is confirmed.
-	IsConfirmed OptBool `json:"is_confirmed"`
+	// Whether the identity is confirmed. Null for identity types that do not record confirmation, such
+	// as username.
+	IsConfirmed OptNilBool `json:"is_confirmed"`
 	// Date of user creation in ISO 8601 format.
 	CreatedOn OptString `json:"created_on"`
-	// Date of last login in ISO 8601 format.
-	LastLoginOn OptString `json:"last_login_on"`
-	TotalLogins OptInt    `json:"total_logins"`
+	// Date of last login in ISO 8601 format. Null if the identity has never been used to sign in.
+	LastLoginOn OptNilString `json:"last_login_on"`
+	TotalLogins OptInt       `json:"total_logins"`
 	// The value of the identity.
 	Name OptString `json:"name"`
-	// The associated email of the identity.
-	Email OptString `json:"email"`
+	// The associated email of the identity. Null for phone and username identities.
+	Email OptNilString `json:"email"`
 	// The social or enterprise connection ID associated with the identity. Null for email, phone,
 	// username, and passkey identities.
 	ConnectionID OptNilString `json:"connection_id"`
@@ -14117,7 +17914,7 @@ func (s *Identity) GetType() OptString {
 }
 
 // GetIsConfirmed returns the value of IsConfirmed.
-func (s *Identity) GetIsConfirmed() OptBool {
+func (s *Identity) GetIsConfirmed() OptNilBool {
 	return s.IsConfirmed
 }
 
@@ -14127,7 +17924,7 @@ func (s *Identity) GetCreatedOn() OptString {
 }
 
 // GetLastLoginOn returns the value of LastLoginOn.
-func (s *Identity) GetLastLoginOn() OptString {
+func (s *Identity) GetLastLoginOn() OptNilString {
 	return s.LastLoginOn
 }
 
@@ -14142,7 +17939,7 @@ func (s *Identity) GetName() OptString {
 }
 
 // GetEmail returns the value of Email.
-func (s *Identity) GetEmail() OptString {
+func (s *Identity) GetEmail() OptNilString {
 	return s.Email
 }
 
@@ -14167,7 +17964,7 @@ func (s *Identity) SetType(val OptString) {
 }
 
 // SetIsConfirmed sets the value of IsConfirmed.
-func (s *Identity) SetIsConfirmed(val OptBool) {
+func (s *Identity) SetIsConfirmed(val OptNilBool) {
 	s.IsConfirmed = val
 }
 
@@ -14177,7 +17974,7 @@ func (s *Identity) SetCreatedOn(val OptString) {
 }
 
 // SetLastLoginOn sets the value of LastLoginOn.
-func (s *Identity) SetLastLoginOn(val OptString) {
+func (s *Identity) SetLastLoginOn(val OptNilString) {
 	s.LastLoginOn = val
 }
 
@@ -14192,7 +17989,7 @@ func (s *Identity) SetName(val OptString) {
 }
 
 // SetEmail sets the value of Email.
-func (s *Identity) SetEmail(val OptString) {
+func (s *Identity) SetEmail(val OptNilString) {
 	s.Email = val
 }
 
@@ -14418,6 +18215,144 @@ func (o OptAddOrganizationUsersReq) Get() (v AddOrganizationUsersReq, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAddOrganizationUsersReq) Or(d AddOrganizationUsersReq) AddOrganizationUsersReq {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptApplicationNativeApp returns new OptApplicationNativeApp with value set to v.
+func NewOptApplicationNativeApp(v ApplicationNativeApp) OptApplicationNativeApp {
+	return OptApplicationNativeApp{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptApplicationNativeApp is optional ApplicationNativeApp.
+type OptApplicationNativeApp struct {
+	Value ApplicationNativeApp
+	Set   bool
+}
+
+// IsSet returns true if OptApplicationNativeApp was set.
+func (o OptApplicationNativeApp) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptApplicationNativeApp) Reset() {
+	var v ApplicationNativeApp
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptApplicationNativeApp) SetTo(v ApplicationNativeApp) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptApplicationNativeApp) Get() (v ApplicationNativeApp, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptApplicationNativeApp) Or(d ApplicationNativeApp) ApplicationNativeApp {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptApplicationNativeAppAttestationRequirement returns new OptApplicationNativeAppAttestationRequirement with value set to v.
+func NewOptApplicationNativeAppAttestationRequirement(v ApplicationNativeAppAttestationRequirement) OptApplicationNativeAppAttestationRequirement {
+	return OptApplicationNativeAppAttestationRequirement{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptApplicationNativeAppAttestationRequirement is optional ApplicationNativeAppAttestationRequirement.
+type OptApplicationNativeAppAttestationRequirement struct {
+	Value ApplicationNativeAppAttestationRequirement
+	Set   bool
+}
+
+// IsSet returns true if OptApplicationNativeAppAttestationRequirement was set.
+func (o OptApplicationNativeAppAttestationRequirement) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptApplicationNativeAppAttestationRequirement) Reset() {
+	var v ApplicationNativeAppAttestationRequirement
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptApplicationNativeAppAttestationRequirement) SetTo(v ApplicationNativeAppAttestationRequirement) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptApplicationNativeAppAttestationRequirement) Get() (v ApplicationNativeAppAttestationRequirement, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptApplicationNativeAppAttestationRequirement) Or(d ApplicationNativeAppAttestationRequirement) ApplicationNativeAppAttestationRequirement {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptApplicationNativeAppPlatform returns new OptApplicationNativeAppPlatform with value set to v.
+func NewOptApplicationNativeAppPlatform(v ApplicationNativeAppPlatform) OptApplicationNativeAppPlatform {
+	return OptApplicationNativeAppPlatform{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptApplicationNativeAppPlatform is optional ApplicationNativeAppPlatform.
+type OptApplicationNativeAppPlatform struct {
+	Value ApplicationNativeAppPlatform
+	Set   bool
+}
+
+// IsSet returns true if OptApplicationNativeAppPlatform was set.
+func (o OptApplicationNativeAppPlatform) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptApplicationNativeAppPlatform) Reset() {
+	var v ApplicationNativeAppPlatform
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptApplicationNativeAppPlatform) SetTo(v ApplicationNativeAppPlatform) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptApplicationNativeAppPlatform) Get() (v ApplicationNativeAppPlatform, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptApplicationNativeAppPlatform) Or(d ApplicationNativeAppPlatform) ApplicationNativeAppPlatform {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -14654,6 +18589,52 @@ func (o OptCreateApisResponseAPI) Or(d CreateApisResponseAPI) CreateApisResponse
 	return d
 }
 
+// NewOptCreateApplicationNativeAppReqAttestationRequirement returns new OptCreateApplicationNativeAppReqAttestationRequirement with value set to v.
+func NewOptCreateApplicationNativeAppReqAttestationRequirement(v CreateApplicationNativeAppReqAttestationRequirement) OptCreateApplicationNativeAppReqAttestationRequirement {
+	return OptCreateApplicationNativeAppReqAttestationRequirement{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCreateApplicationNativeAppReqAttestationRequirement is optional CreateApplicationNativeAppReqAttestationRequirement.
+type OptCreateApplicationNativeAppReqAttestationRequirement struct {
+	Value CreateApplicationNativeAppReqAttestationRequirement
+	Set   bool
+}
+
+// IsSet returns true if OptCreateApplicationNativeAppReqAttestationRequirement was set.
+func (o OptCreateApplicationNativeAppReqAttestationRequirement) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCreateApplicationNativeAppReqAttestationRequirement) Reset() {
+	var v CreateApplicationNativeAppReqAttestationRequirement
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCreateApplicationNativeAppReqAttestationRequirement) SetTo(v CreateApplicationNativeAppReqAttestationRequirement) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCreateApplicationNativeAppReqAttestationRequirement) Get() (v CreateApplicationNativeAppReqAttestationRequirement, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCreateApplicationNativeAppReqAttestationRequirement) Or(d CreateApplicationNativeAppReqAttestationRequirement) CreateApplicationNativeAppReqAttestationRequirement {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptCreateApplicationResponseApplication returns new OptCreateApplicationResponseApplication with value set to v.
 func NewOptCreateApplicationResponseApplication(v CreateApplicationResponseApplication) OptCreateApplicationResponseApplication {
 	return OptCreateApplicationResponseApplication{
@@ -14792,6 +18773,52 @@ func (o OptCreateConnectionReqOptions) Or(d CreateConnectionReqOptions) CreateCo
 	return d
 }
 
+// NewOptCreateConnectionReqOptions0TrustMode returns new OptCreateConnectionReqOptions0TrustMode with value set to v.
+func NewOptCreateConnectionReqOptions0TrustMode(v CreateConnectionReqOptions0TrustMode) OptCreateConnectionReqOptions0TrustMode {
+	return OptCreateConnectionReqOptions0TrustMode{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCreateConnectionReqOptions0TrustMode is optional CreateConnectionReqOptions0TrustMode.
+type OptCreateConnectionReqOptions0TrustMode struct {
+	Value CreateConnectionReqOptions0TrustMode
+	Set   bool
+}
+
+// IsSet returns true if OptCreateConnectionReqOptions0TrustMode was set.
+func (o OptCreateConnectionReqOptions0TrustMode) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCreateConnectionReqOptions0TrustMode) Reset() {
+	var v CreateConnectionReqOptions0TrustMode
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCreateConnectionReqOptions0TrustMode) SetTo(v CreateConnectionReqOptions0TrustMode) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCreateConnectionReqOptions0TrustMode) Get() (v CreateConnectionReqOptions0TrustMode, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCreateConnectionReqOptions0TrustMode) Or(d CreateConnectionReqOptions0TrustMode) CreateConnectionReqOptions0TrustMode {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptCreateConnectionReqOptions1SSOButtonDisplay returns new OptCreateConnectionReqOptions1SSOButtonDisplay with value set to v.
 func NewOptCreateConnectionReqOptions1SSOButtonDisplay(v CreateConnectionReqOptions1SSOButtonDisplay) OptCreateConnectionReqOptions1SSOButtonDisplay {
 	return OptCreateConnectionReqOptions1SSOButtonDisplay{
@@ -14832,6 +18859,52 @@ func (o OptCreateConnectionReqOptions1SSOButtonDisplay) Get() (v CreateConnectio
 
 // Or returns value if set, or given parameter if does not.
 func (o OptCreateConnectionReqOptions1SSOButtonDisplay) Or(d CreateConnectionReqOptions1SSOButtonDisplay) CreateConnectionReqOptions1SSOButtonDisplay {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCreateConnectionReqOptions1TrustMode returns new OptCreateConnectionReqOptions1TrustMode with value set to v.
+func NewOptCreateConnectionReqOptions1TrustMode(v CreateConnectionReqOptions1TrustMode) OptCreateConnectionReqOptions1TrustMode {
+	return OptCreateConnectionReqOptions1TrustMode{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCreateConnectionReqOptions1TrustMode is optional CreateConnectionReqOptions1TrustMode.
+type OptCreateConnectionReqOptions1TrustMode struct {
+	Value CreateConnectionReqOptions1TrustMode
+	Set   bool
+}
+
+// IsSet returns true if OptCreateConnectionReqOptions1TrustMode was set.
+func (o OptCreateConnectionReqOptions1TrustMode) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCreateConnectionReqOptions1TrustMode) Reset() {
+	var v CreateConnectionReqOptions1TrustMode
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCreateConnectionReqOptions1TrustMode) SetTo(v CreateConnectionReqOptions1TrustMode) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCreateConnectionReqOptions1TrustMode) Get() (v CreateConnectionReqOptions1TrustMode, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCreateConnectionReqOptions1TrustMode) Or(d CreateConnectionReqOptions1TrustMode) CreateConnectionReqOptions1TrustMode {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -15068,6 +19141,52 @@ func (o OptCreateConnectionReqOptions2SignRequestAlgorithm) Or(d CreateConnectio
 	return d
 }
 
+// NewOptCreateConnectionReqOptions2TrustMode returns new OptCreateConnectionReqOptions2TrustMode with value set to v.
+func NewOptCreateConnectionReqOptions2TrustMode(v CreateConnectionReqOptions2TrustMode) OptCreateConnectionReqOptions2TrustMode {
+	return OptCreateConnectionReqOptions2TrustMode{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCreateConnectionReqOptions2TrustMode is optional CreateConnectionReqOptions2TrustMode.
+type OptCreateConnectionReqOptions2TrustMode struct {
+	Value CreateConnectionReqOptions2TrustMode
+	Set   bool
+}
+
+// IsSet returns true if OptCreateConnectionReqOptions2TrustMode was set.
+func (o OptCreateConnectionReqOptions2TrustMode) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCreateConnectionReqOptions2TrustMode) Reset() {
+	var v CreateConnectionReqOptions2TrustMode
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCreateConnectionReqOptions2TrustMode) SetTo(v CreateConnectionReqOptions2TrustMode) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCreateConnectionReqOptions2TrustMode) Get() (v CreateConnectionReqOptions2TrustMode, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCreateConnectionReqOptions2TrustMode) Or(d CreateConnectionReqOptions2TrustMode) CreateConnectionReqOptions2TrustMode {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptCreateConnectionReqOptions2UpstreamParams returns new OptCreateConnectionReqOptions2UpstreamParams with value set to v.
 func NewOptCreateConnectionReqOptions2UpstreamParams(v CreateConnectionReqOptions2UpstreamParams) OptCreateConnectionReqOptions2UpstreamParams {
 	return OptCreateConnectionReqOptions2UpstreamParams{
@@ -15108,6 +19227,144 @@ func (o OptCreateConnectionReqOptions2UpstreamParams) Get() (v CreateConnectionR
 
 // Or returns value if set, or given parameter if does not.
 func (o OptCreateConnectionReqOptions2UpstreamParams) Or(d CreateConnectionReqOptions2UpstreamParams) CreateConnectionReqOptions2UpstreamParams {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCreateConnectionReqOptions3SSOButtonDisplay returns new OptCreateConnectionReqOptions3SSOButtonDisplay with value set to v.
+func NewOptCreateConnectionReqOptions3SSOButtonDisplay(v CreateConnectionReqOptions3SSOButtonDisplay) OptCreateConnectionReqOptions3SSOButtonDisplay {
+	return OptCreateConnectionReqOptions3SSOButtonDisplay{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCreateConnectionReqOptions3SSOButtonDisplay is optional CreateConnectionReqOptions3SSOButtonDisplay.
+type OptCreateConnectionReqOptions3SSOButtonDisplay struct {
+	Value CreateConnectionReqOptions3SSOButtonDisplay
+	Set   bool
+}
+
+// IsSet returns true if OptCreateConnectionReqOptions3SSOButtonDisplay was set.
+func (o OptCreateConnectionReqOptions3SSOButtonDisplay) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCreateConnectionReqOptions3SSOButtonDisplay) Reset() {
+	var v CreateConnectionReqOptions3SSOButtonDisplay
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCreateConnectionReqOptions3SSOButtonDisplay) SetTo(v CreateConnectionReqOptions3SSOButtonDisplay) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCreateConnectionReqOptions3SSOButtonDisplay) Get() (v CreateConnectionReqOptions3SSOButtonDisplay, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCreateConnectionReqOptions3SSOButtonDisplay) Or(d CreateConnectionReqOptions3SSOButtonDisplay) CreateConnectionReqOptions3SSOButtonDisplay {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCreateConnectionReqOptions3TrustMode returns new OptCreateConnectionReqOptions3TrustMode with value set to v.
+func NewOptCreateConnectionReqOptions3TrustMode(v CreateConnectionReqOptions3TrustMode) OptCreateConnectionReqOptions3TrustMode {
+	return OptCreateConnectionReqOptions3TrustMode{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCreateConnectionReqOptions3TrustMode is optional CreateConnectionReqOptions3TrustMode.
+type OptCreateConnectionReqOptions3TrustMode struct {
+	Value CreateConnectionReqOptions3TrustMode
+	Set   bool
+}
+
+// IsSet returns true if OptCreateConnectionReqOptions3TrustMode was set.
+func (o OptCreateConnectionReqOptions3TrustMode) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCreateConnectionReqOptions3TrustMode) Reset() {
+	var v CreateConnectionReqOptions3TrustMode
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCreateConnectionReqOptions3TrustMode) SetTo(v CreateConnectionReqOptions3TrustMode) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCreateConnectionReqOptions3TrustMode) Get() (v CreateConnectionReqOptions3TrustMode, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCreateConnectionReqOptions3TrustMode) Or(d CreateConnectionReqOptions3TrustMode) CreateConnectionReqOptions3TrustMode {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCreateConnectionReqOptions3UpstreamParams returns new OptCreateConnectionReqOptions3UpstreamParams with value set to v.
+func NewOptCreateConnectionReqOptions3UpstreamParams(v CreateConnectionReqOptions3UpstreamParams) OptCreateConnectionReqOptions3UpstreamParams {
+	return OptCreateConnectionReqOptions3UpstreamParams{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCreateConnectionReqOptions3UpstreamParams is optional CreateConnectionReqOptions3UpstreamParams.
+type OptCreateConnectionReqOptions3UpstreamParams struct {
+	Value CreateConnectionReqOptions3UpstreamParams
+	Set   bool
+}
+
+// IsSet returns true if OptCreateConnectionReqOptions3UpstreamParams was set.
+func (o OptCreateConnectionReqOptions3UpstreamParams) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCreateConnectionReqOptions3UpstreamParams) Reset() {
+	var v CreateConnectionReqOptions3UpstreamParams
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCreateConnectionReqOptions3UpstreamParams) SetTo(v CreateConnectionReqOptions3UpstreamParams) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCreateConnectionReqOptions3UpstreamParams) Get() (v CreateConnectionReqOptions3UpstreamParams, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCreateConnectionReqOptions3UpstreamParams) Or(d CreateConnectionReqOptions3UpstreamParams) CreateConnectionReqOptions3UpstreamParams {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -15430,6 +19687,52 @@ func (o OptCreateMeterUsageRecordReqMeterTypeCode) Get() (v CreateMeterUsageReco
 
 // Or returns value if set, or given parameter if does not.
 func (o OptCreateMeterUsageRecordReqMeterTypeCode) Or(d CreateMeterUsageRecordReqMeterTypeCode) CreateMeterUsageRecordReqMeterTypeCode {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCreateMeterUsageRecordResponseExpirationPolicyCode returns new OptCreateMeterUsageRecordResponseExpirationPolicyCode with value set to v.
+func NewOptCreateMeterUsageRecordResponseExpirationPolicyCode(v CreateMeterUsageRecordResponseExpirationPolicyCode) OptCreateMeterUsageRecordResponseExpirationPolicyCode {
+	return OptCreateMeterUsageRecordResponseExpirationPolicyCode{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCreateMeterUsageRecordResponseExpirationPolicyCode is optional CreateMeterUsageRecordResponseExpirationPolicyCode.
+type OptCreateMeterUsageRecordResponseExpirationPolicyCode struct {
+	Value CreateMeterUsageRecordResponseExpirationPolicyCode
+	Set   bool
+}
+
+// IsSet returns true if OptCreateMeterUsageRecordResponseExpirationPolicyCode was set.
+func (o OptCreateMeterUsageRecordResponseExpirationPolicyCode) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCreateMeterUsageRecordResponseExpirationPolicyCode) Reset() {
+	var v CreateMeterUsageRecordResponseExpirationPolicyCode
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCreateMeterUsageRecordResponseExpirationPolicyCode) SetTo(v CreateMeterUsageRecordResponseExpirationPolicyCode) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCreateMeterUsageRecordResponseExpirationPolicyCode) Get() (v CreateMeterUsageRecordResponseExpirationPolicyCode, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCreateMeterUsageRecordResponseExpirationPolicyCode) Or(d CreateMeterUsageRecordResponseExpirationPolicyCode) CreateMeterUsageRecordResponseExpirationPolicyCode {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -16310,6 +20613,98 @@ func (o OptDirectoryStatus) Or(d DirectoryStatus) DirectoryStatus {
 	return d
 }
 
+// NewOptDirectoryWithSecretToken returns new OptDirectoryWithSecretToken with value set to v.
+func NewOptDirectoryWithSecretToken(v DirectoryWithSecretToken) OptDirectoryWithSecretToken {
+	return OptDirectoryWithSecretToken{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDirectoryWithSecretToken is optional DirectoryWithSecretToken.
+type OptDirectoryWithSecretToken struct {
+	Value DirectoryWithSecretToken
+	Set   bool
+}
+
+// IsSet returns true if OptDirectoryWithSecretToken was set.
+func (o OptDirectoryWithSecretToken) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDirectoryWithSecretToken) Reset() {
+	var v DirectoryWithSecretToken
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDirectoryWithSecretToken) SetTo(v DirectoryWithSecretToken) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDirectoryWithSecretToken) Get() (v DirectoryWithSecretToken, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDirectoryWithSecretToken) Or(d DirectoryWithSecretToken) DirectoryWithSecretToken {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptDirectoryWithSecretTokenStatus returns new OptDirectoryWithSecretTokenStatus with value set to v.
+func NewOptDirectoryWithSecretTokenStatus(v DirectoryWithSecretTokenStatus) OptDirectoryWithSecretTokenStatus {
+	return OptDirectoryWithSecretTokenStatus{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDirectoryWithSecretTokenStatus is optional DirectoryWithSecretTokenStatus.
+type OptDirectoryWithSecretTokenStatus struct {
+	Value DirectoryWithSecretTokenStatus
+	Set   bool
+}
+
+// IsSet returns true if OptDirectoryWithSecretTokenStatus was set.
+func (o OptDirectoryWithSecretTokenStatus) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDirectoryWithSecretTokenStatus) Reset() {
+	var v DirectoryWithSecretTokenStatus
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDirectoryWithSecretTokenStatus) SetTo(v DirectoryWithSecretTokenStatus) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDirectoryWithSecretTokenStatus) Get() (v DirectoryWithSecretTokenStatus, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDirectoryWithSecretTokenStatus) Or(d DirectoryWithSecretTokenStatus) DirectoryWithSecretTokenStatus {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptEnvironmentVariable returns new OptEnvironmentVariable with value set to v.
 func NewOptEnvironmentVariable(v EnvironmentVariable) OptEnvironmentVariable {
 	return OptEnvironmentVariable{
@@ -16350,6 +20745,52 @@ func (o OptEnvironmentVariable) Get() (v EnvironmentVariable, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptEnvironmentVariable) Or(d EnvironmentVariable) EnvironmentVariable {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFloat64 returns new OptFloat64 with value set to v.
+func NewOptFloat64(v float64) OptFloat64 {
+	return OptFloat64{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFloat64 is optional float64.
+type OptFloat64 struct {
+	Value float64
+	Set   bool
+}
+
+// IsSet returns true if OptFloat64 was set.
+func (o OptFloat64) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptFloat64) Reset() {
+	var v float64
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFloat64) SetTo(v float64) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFloat64) Get() (v float64, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFloat64) Or(d float64) float64 {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -16540,6 +20981,98 @@ func (o OptGetAPIScopeResponseScope) Or(d GetAPIScopeResponseScope) GetAPIScopeR
 	return d
 }
 
+// NewOptGetApplicationNativeAppsOKNativeSignIn returns new OptGetApplicationNativeAppsOKNativeSignIn with value set to v.
+func NewOptGetApplicationNativeAppsOKNativeSignIn(v GetApplicationNativeAppsOKNativeSignIn) OptGetApplicationNativeAppsOKNativeSignIn {
+	return OptGetApplicationNativeAppsOKNativeSignIn{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptGetApplicationNativeAppsOKNativeSignIn is optional GetApplicationNativeAppsOKNativeSignIn.
+type OptGetApplicationNativeAppsOKNativeSignIn struct {
+	Value GetApplicationNativeAppsOKNativeSignIn
+	Set   bool
+}
+
+// IsSet returns true if OptGetApplicationNativeAppsOKNativeSignIn was set.
+func (o OptGetApplicationNativeAppsOKNativeSignIn) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptGetApplicationNativeAppsOKNativeSignIn) Reset() {
+	var v GetApplicationNativeAppsOKNativeSignIn
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptGetApplicationNativeAppsOKNativeSignIn) SetTo(v GetApplicationNativeAppsOKNativeSignIn) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptGetApplicationNativeAppsOKNativeSignIn) Get() (v GetApplicationNativeAppsOKNativeSignIn, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptGetApplicationNativeAppsOKNativeSignIn) Or(d GetApplicationNativeAppsOKNativeSignIn) GetApplicationNativeAppsOKNativeSignIn {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptGetApplicationNativeAppsOKNativeSignInPasskeyRequirement returns new OptGetApplicationNativeAppsOKNativeSignInPasskeyRequirement with value set to v.
+func NewOptGetApplicationNativeAppsOKNativeSignInPasskeyRequirement(v GetApplicationNativeAppsOKNativeSignInPasskeyRequirement) OptGetApplicationNativeAppsOKNativeSignInPasskeyRequirement {
+	return OptGetApplicationNativeAppsOKNativeSignInPasskeyRequirement{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptGetApplicationNativeAppsOKNativeSignInPasskeyRequirement is optional GetApplicationNativeAppsOKNativeSignInPasskeyRequirement.
+type OptGetApplicationNativeAppsOKNativeSignInPasskeyRequirement struct {
+	Value GetApplicationNativeAppsOKNativeSignInPasskeyRequirement
+	Set   bool
+}
+
+// IsSet returns true if OptGetApplicationNativeAppsOKNativeSignInPasskeyRequirement was set.
+func (o OptGetApplicationNativeAppsOKNativeSignInPasskeyRequirement) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptGetApplicationNativeAppsOKNativeSignInPasskeyRequirement) Reset() {
+	var v GetApplicationNativeAppsOKNativeSignInPasskeyRequirement
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptGetApplicationNativeAppsOKNativeSignInPasskeyRequirement) SetTo(v GetApplicationNativeAppsOKNativeSignInPasskeyRequirement) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptGetApplicationNativeAppsOKNativeSignInPasskeyRequirement) Get() (v GetApplicationNativeAppsOKNativeSignInPasskeyRequirement, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptGetApplicationNativeAppsOKNativeSignInPasskeyRequirement) Or(d GetApplicationNativeAppsOKNativeSignInPasskeyRequirement) GetApplicationNativeAppsOKNativeSignInPasskeyRequirement {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptGetApplicationResponseApplication returns new OptGetApplicationResponseApplication with value set to v.
 func NewOptGetApplicationResponseApplication(v GetApplicationResponseApplication) OptGetApplicationResponseApplication {
 	return OptGetApplicationResponseApplication{
@@ -16626,6 +21159,194 @@ func (o OptGetApplicationResponseApplicationType) Get() (v GetApplicationRespons
 
 // Or returns value if set, or given parameter if does not.
 func (o OptGetApplicationResponseApplicationType) Or(d GetApplicationResponseApplicationType) GetApplicationResponseApplicationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptGetBillingMeterUsageResponseExpirationPolicyCode returns new OptGetBillingMeterUsageResponseExpirationPolicyCode with value set to v.
+func NewOptGetBillingMeterUsageResponseExpirationPolicyCode(v GetBillingMeterUsageResponseExpirationPolicyCode) OptGetBillingMeterUsageResponseExpirationPolicyCode {
+	return OptGetBillingMeterUsageResponseExpirationPolicyCode{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptGetBillingMeterUsageResponseExpirationPolicyCode is optional GetBillingMeterUsageResponseExpirationPolicyCode.
+type OptGetBillingMeterUsageResponseExpirationPolicyCode struct {
+	Value GetBillingMeterUsageResponseExpirationPolicyCode
+	Set   bool
+}
+
+// IsSet returns true if OptGetBillingMeterUsageResponseExpirationPolicyCode was set.
+func (o OptGetBillingMeterUsageResponseExpirationPolicyCode) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptGetBillingMeterUsageResponseExpirationPolicyCode) Reset() {
+	var v GetBillingMeterUsageResponseExpirationPolicyCode
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptGetBillingMeterUsageResponseExpirationPolicyCode) SetTo(v GetBillingMeterUsageResponseExpirationPolicyCode) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptGetBillingMeterUsageResponseExpirationPolicyCode) Get() (v GetBillingMeterUsageResponseExpirationPolicyCode, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptGetBillingMeterUsageResponseExpirationPolicyCode) Or(d GetBillingMeterUsageResponseExpirationPolicyCode) GetBillingMeterUsageResponseExpirationPolicyCode {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptGetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode returns new OptGetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode with value set to v.
+func NewOptGetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode(v GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode) OptGetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode {
+	return OptGetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptGetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode is optional GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode.
+type OptGetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode struct {
+	Value GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode
+	Set   bool
+}
+
+// IsSet returns true if OptGetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode was set.
+func (o OptGetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptGetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode) Reset() {
+	var v GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptGetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode) SetTo(v GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptGetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode) Get() (v GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptGetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode) Or(d GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode) GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptGetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode returns new OptGetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode with value set to v.
+func NewOptGetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode(v GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode) OptGetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode {
+	return OptGetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptGetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode is optional GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode.
+type OptGetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode struct {
+	Value GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode
+	Set   bool
+}
+
+// IsSet returns true if OptGetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode was set.
+func (o OptGetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptGetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode) Reset() {
+	var v GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptGetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode) SetTo(v GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptGetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode) Get() (v GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptGetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode) Or(d GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode) GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptGetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode returns new OptGetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode with value set to v.
+func NewOptGetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode(v GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode) OptGetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode {
+	return OptGetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptGetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode is optional GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode.
+type OptGetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode struct {
+	Value GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode
+	Set   bool
+}
+
+// IsSet returns true if OptGetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode was set.
+func (o OptGetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptGetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode) Reset() {
+	var v GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptGetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode) SetTo(v GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptGetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode) Get() (v GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptGetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode) Or(d GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode) GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -17586,6 +22307,132 @@ func (o OptNilDateTime) Or(d time.Time) time.Time {
 	return d
 }
 
+// NewOptNilDeleteBillingAgreementCancelAt returns new OptNilDeleteBillingAgreementCancelAt with value set to v.
+func NewOptNilDeleteBillingAgreementCancelAt(v DeleteBillingAgreementCancelAt) OptNilDeleteBillingAgreementCancelAt {
+	return OptNilDeleteBillingAgreementCancelAt{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilDeleteBillingAgreementCancelAt is optional nullable DeleteBillingAgreementCancelAt.
+type OptNilDeleteBillingAgreementCancelAt struct {
+	Value DeleteBillingAgreementCancelAt
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilDeleteBillingAgreementCancelAt was set.
+func (o OptNilDeleteBillingAgreementCancelAt) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilDeleteBillingAgreementCancelAt) Reset() {
+	var v DeleteBillingAgreementCancelAt
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilDeleteBillingAgreementCancelAt) SetTo(v DeleteBillingAgreementCancelAt) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilDeleteBillingAgreementCancelAt) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilDeleteBillingAgreementCancelAt) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v DeleteBillingAgreementCancelAt
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilDeleteBillingAgreementCancelAt) Get() (v DeleteBillingAgreementCancelAt, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilDeleteBillingAgreementCancelAt) Or(d DeleteBillingAgreementCancelAt) DeleteBillingAgreementCancelAt {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilGetAPIApplicationScopesResponseScopesItemArray returns new OptNilGetAPIApplicationScopesResponseScopesItemArray with value set to v.
+func NewOptNilGetAPIApplicationScopesResponseScopesItemArray(v []GetAPIApplicationScopesResponseScopesItem) OptNilGetAPIApplicationScopesResponseScopesItemArray {
+	return OptNilGetAPIApplicationScopesResponseScopesItemArray{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilGetAPIApplicationScopesResponseScopesItemArray is optional nullable []GetAPIApplicationScopesResponseScopesItem.
+type OptNilGetAPIApplicationScopesResponseScopesItemArray struct {
+	Value []GetAPIApplicationScopesResponseScopesItem
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilGetAPIApplicationScopesResponseScopesItemArray was set.
+func (o OptNilGetAPIApplicationScopesResponseScopesItemArray) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilGetAPIApplicationScopesResponseScopesItemArray) Reset() {
+	var v []GetAPIApplicationScopesResponseScopesItem
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilGetAPIApplicationScopesResponseScopesItemArray) SetTo(v []GetAPIApplicationScopesResponseScopesItem) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilGetAPIApplicationScopesResponseScopesItemArray) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilGetAPIApplicationScopesResponseScopesItemArray) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v []GetAPIApplicationScopesResponseScopesItem
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilGetAPIApplicationScopesResponseScopesItemArray) Get() (v []GetAPIApplicationScopesResponseScopesItem, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilGetAPIApplicationScopesResponseScopesItemArray) Or(d []GetAPIApplicationScopesResponseScopesItem) []GetAPIApplicationScopesResponseScopesItem {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptNilGetAPIsExpand returns new OptNilGetAPIsExpand with value set to v.
 func NewOptNilGetAPIsExpand(v GetAPIsExpand) OptNilGetAPIsExpand {
 	return OptNilGetAPIsExpand{
@@ -18531,6 +23378,69 @@ func (o OptNilGetOrganizationInvitesSort) Or(d GetOrganizationInvitesSort) GetOr
 	return d
 }
 
+// NewOptNilGetOrganizationPermissionsSort returns new OptNilGetOrganizationPermissionsSort with value set to v.
+func NewOptNilGetOrganizationPermissionsSort(v GetOrganizationPermissionsSort) OptNilGetOrganizationPermissionsSort {
+	return OptNilGetOrganizationPermissionsSort{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilGetOrganizationPermissionsSort is optional nullable GetOrganizationPermissionsSort.
+type OptNilGetOrganizationPermissionsSort struct {
+	Value GetOrganizationPermissionsSort
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilGetOrganizationPermissionsSort was set.
+func (o OptNilGetOrganizationPermissionsSort) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilGetOrganizationPermissionsSort) Reset() {
+	var v GetOrganizationPermissionsSort
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilGetOrganizationPermissionsSort) SetTo(v GetOrganizationPermissionsSort) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilGetOrganizationPermissionsSort) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilGetOrganizationPermissionsSort) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v GetOrganizationPermissionsSort
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilGetOrganizationPermissionsSort) Get() (v GetOrganizationPermissionsSort, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilGetOrganizationPermissionsSort) Or(d GetOrganizationPermissionsSort) GetOrganizationPermissionsSort {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptNilGetOrganizationResponseBackgroundColor returns new OptNilGetOrganizationResponseBackgroundColor with value set to v.
 func NewOptNilGetOrganizationResponseBackgroundColor(v GetOrganizationResponseBackgroundColor) OptNilGetOrganizationResponseBackgroundColor {
 	return OptNilGetOrganizationResponseBackgroundColor{
@@ -19029,6 +23939,69 @@ func (o OptNilGetOrganizationResponseLinkColorDark) Get() (v GetOrganizationResp
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilGetOrganizationResponseLinkColorDark) Or(d GetOrganizationResponseLinkColorDark) GetOrganizationResponseLinkColorDark {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilGetOrganizationRolesSort returns new OptNilGetOrganizationRolesSort with value set to v.
+func NewOptNilGetOrganizationRolesSort(v GetOrganizationRolesSort) OptNilGetOrganizationRolesSort {
+	return OptNilGetOrganizationRolesSort{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilGetOrganizationRolesSort is optional nullable GetOrganizationRolesSort.
+type OptNilGetOrganizationRolesSort struct {
+	Value GetOrganizationRolesSort
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilGetOrganizationRolesSort was set.
+func (o OptNilGetOrganizationRolesSort) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilGetOrganizationRolesSort) Reset() {
+	var v GetOrganizationRolesSort
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilGetOrganizationRolesSort) SetTo(v GetOrganizationRolesSort) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilGetOrganizationRolesSort) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilGetOrganizationRolesSort) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v GetOrganizationRolesSort
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilGetOrganizationRolesSort) Get() (v GetOrganizationRolesSort, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilGetOrganizationRolesSort) Or(d GetOrganizationRolesSort) GetOrganizationRolesSort {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -20026,6 +24999,98 @@ func (o OptNotFoundResponseErrors) Or(d NotFoundResponseErrors) NotFoundResponse
 	return d
 }
 
+// NewOptOrganizationPermission returns new OptOrganizationPermission with value set to v.
+func NewOptOrganizationPermission(v OrganizationPermission) OptOrganizationPermission {
+	return OptOrganizationPermission{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptOrganizationPermission is optional OrganizationPermission.
+type OptOrganizationPermission struct {
+	Value OrganizationPermission
+	Set   bool
+}
+
+// IsSet returns true if OptOrganizationPermission was set.
+func (o OptOrganizationPermission) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptOrganizationPermission) Reset() {
+	var v OrganizationPermission
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptOrganizationPermission) SetTo(v OrganizationPermission) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptOrganizationPermission) Get() (v OrganizationPermission, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptOrganizationPermission) Or(d OrganizationPermission) OrganizationPermission {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptOrganizationRole returns new OptOrganizationRole with value set to v.
+func NewOptOrganizationRole(v OrganizationRole) OptOrganizationRole {
+	return OptOrganizationRole{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptOrganizationRole is optional OrganizationRole.
+type OptOrganizationRole struct {
+	Value OrganizationRole
+	Set   bool
+}
+
+// IsSet returns true if OptOrganizationRole was set.
+func (o OptOrganizationRole) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptOrganizationRole) Reset() {
+	var v OrganizationRole
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptOrganizationRole) SetTo(v OrganizationRole) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptOrganizationRole) Get() (v OrganizationRole, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptOrganizationRole) Or(d OrganizationRole) OrganizationRole {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptReplaceConnectionReqOptions returns new OptReplaceConnectionReqOptions with value set to v.
 func NewOptReplaceConnectionReqOptions(v ReplaceConnectionReqOptions) OptReplaceConnectionReqOptions {
 	return OptReplaceConnectionReqOptions{
@@ -20072,6 +25137,52 @@ func (o OptReplaceConnectionReqOptions) Or(d ReplaceConnectionReqOptions) Replac
 	return d
 }
 
+// NewOptReplaceConnectionReqOptions0TrustMode returns new OptReplaceConnectionReqOptions0TrustMode with value set to v.
+func NewOptReplaceConnectionReqOptions0TrustMode(v ReplaceConnectionReqOptions0TrustMode) OptReplaceConnectionReqOptions0TrustMode {
+	return OptReplaceConnectionReqOptions0TrustMode{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReplaceConnectionReqOptions0TrustMode is optional ReplaceConnectionReqOptions0TrustMode.
+type OptReplaceConnectionReqOptions0TrustMode struct {
+	Value ReplaceConnectionReqOptions0TrustMode
+	Set   bool
+}
+
+// IsSet returns true if OptReplaceConnectionReqOptions0TrustMode was set.
+func (o OptReplaceConnectionReqOptions0TrustMode) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReplaceConnectionReqOptions0TrustMode) Reset() {
+	var v ReplaceConnectionReqOptions0TrustMode
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReplaceConnectionReqOptions0TrustMode) SetTo(v ReplaceConnectionReqOptions0TrustMode) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReplaceConnectionReqOptions0TrustMode) Get() (v ReplaceConnectionReqOptions0TrustMode, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReplaceConnectionReqOptions0TrustMode) Or(d ReplaceConnectionReqOptions0TrustMode) ReplaceConnectionReqOptions0TrustMode {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptReplaceConnectionReqOptions1SSOButtonDisplay returns new OptReplaceConnectionReqOptions1SSOButtonDisplay with value set to v.
 func NewOptReplaceConnectionReqOptions1SSOButtonDisplay(v ReplaceConnectionReqOptions1SSOButtonDisplay) OptReplaceConnectionReqOptions1SSOButtonDisplay {
 	return OptReplaceConnectionReqOptions1SSOButtonDisplay{
@@ -20112,6 +25223,52 @@ func (o OptReplaceConnectionReqOptions1SSOButtonDisplay) Get() (v ReplaceConnect
 
 // Or returns value if set, or given parameter if does not.
 func (o OptReplaceConnectionReqOptions1SSOButtonDisplay) Or(d ReplaceConnectionReqOptions1SSOButtonDisplay) ReplaceConnectionReqOptions1SSOButtonDisplay {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReplaceConnectionReqOptions1TrustMode returns new OptReplaceConnectionReqOptions1TrustMode with value set to v.
+func NewOptReplaceConnectionReqOptions1TrustMode(v ReplaceConnectionReqOptions1TrustMode) OptReplaceConnectionReqOptions1TrustMode {
+	return OptReplaceConnectionReqOptions1TrustMode{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReplaceConnectionReqOptions1TrustMode is optional ReplaceConnectionReqOptions1TrustMode.
+type OptReplaceConnectionReqOptions1TrustMode struct {
+	Value ReplaceConnectionReqOptions1TrustMode
+	Set   bool
+}
+
+// IsSet returns true if OptReplaceConnectionReqOptions1TrustMode was set.
+func (o OptReplaceConnectionReqOptions1TrustMode) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReplaceConnectionReqOptions1TrustMode) Reset() {
+	var v ReplaceConnectionReqOptions1TrustMode
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReplaceConnectionReqOptions1TrustMode) SetTo(v ReplaceConnectionReqOptions1TrustMode) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReplaceConnectionReqOptions1TrustMode) Get() (v ReplaceConnectionReqOptions1TrustMode, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReplaceConnectionReqOptions1TrustMode) Or(d ReplaceConnectionReqOptions1TrustMode) ReplaceConnectionReqOptions1TrustMode {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -20348,6 +25505,52 @@ func (o OptReplaceConnectionReqOptions2SignRequestAlgorithm) Or(d ReplaceConnect
 	return d
 }
 
+// NewOptReplaceConnectionReqOptions2TrustMode returns new OptReplaceConnectionReqOptions2TrustMode with value set to v.
+func NewOptReplaceConnectionReqOptions2TrustMode(v ReplaceConnectionReqOptions2TrustMode) OptReplaceConnectionReqOptions2TrustMode {
+	return OptReplaceConnectionReqOptions2TrustMode{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReplaceConnectionReqOptions2TrustMode is optional ReplaceConnectionReqOptions2TrustMode.
+type OptReplaceConnectionReqOptions2TrustMode struct {
+	Value ReplaceConnectionReqOptions2TrustMode
+	Set   bool
+}
+
+// IsSet returns true if OptReplaceConnectionReqOptions2TrustMode was set.
+func (o OptReplaceConnectionReqOptions2TrustMode) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReplaceConnectionReqOptions2TrustMode) Reset() {
+	var v ReplaceConnectionReqOptions2TrustMode
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReplaceConnectionReqOptions2TrustMode) SetTo(v ReplaceConnectionReqOptions2TrustMode) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReplaceConnectionReqOptions2TrustMode) Get() (v ReplaceConnectionReqOptions2TrustMode, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReplaceConnectionReqOptions2TrustMode) Or(d ReplaceConnectionReqOptions2TrustMode) ReplaceConnectionReqOptions2TrustMode {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptReplaceConnectionReqOptions2UpstreamParams returns new OptReplaceConnectionReqOptions2UpstreamParams with value set to v.
 func NewOptReplaceConnectionReqOptions2UpstreamParams(v ReplaceConnectionReqOptions2UpstreamParams) OptReplaceConnectionReqOptions2UpstreamParams {
 	return OptReplaceConnectionReqOptions2UpstreamParams{
@@ -20388,6 +25591,144 @@ func (o OptReplaceConnectionReqOptions2UpstreamParams) Get() (v ReplaceConnectio
 
 // Or returns value if set, or given parameter if does not.
 func (o OptReplaceConnectionReqOptions2UpstreamParams) Or(d ReplaceConnectionReqOptions2UpstreamParams) ReplaceConnectionReqOptions2UpstreamParams {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReplaceConnectionReqOptions3SSOButtonDisplay returns new OptReplaceConnectionReqOptions3SSOButtonDisplay with value set to v.
+func NewOptReplaceConnectionReqOptions3SSOButtonDisplay(v ReplaceConnectionReqOptions3SSOButtonDisplay) OptReplaceConnectionReqOptions3SSOButtonDisplay {
+	return OptReplaceConnectionReqOptions3SSOButtonDisplay{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReplaceConnectionReqOptions3SSOButtonDisplay is optional ReplaceConnectionReqOptions3SSOButtonDisplay.
+type OptReplaceConnectionReqOptions3SSOButtonDisplay struct {
+	Value ReplaceConnectionReqOptions3SSOButtonDisplay
+	Set   bool
+}
+
+// IsSet returns true if OptReplaceConnectionReqOptions3SSOButtonDisplay was set.
+func (o OptReplaceConnectionReqOptions3SSOButtonDisplay) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReplaceConnectionReqOptions3SSOButtonDisplay) Reset() {
+	var v ReplaceConnectionReqOptions3SSOButtonDisplay
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReplaceConnectionReqOptions3SSOButtonDisplay) SetTo(v ReplaceConnectionReqOptions3SSOButtonDisplay) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReplaceConnectionReqOptions3SSOButtonDisplay) Get() (v ReplaceConnectionReqOptions3SSOButtonDisplay, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReplaceConnectionReqOptions3SSOButtonDisplay) Or(d ReplaceConnectionReqOptions3SSOButtonDisplay) ReplaceConnectionReqOptions3SSOButtonDisplay {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReplaceConnectionReqOptions3TrustMode returns new OptReplaceConnectionReqOptions3TrustMode with value set to v.
+func NewOptReplaceConnectionReqOptions3TrustMode(v ReplaceConnectionReqOptions3TrustMode) OptReplaceConnectionReqOptions3TrustMode {
+	return OptReplaceConnectionReqOptions3TrustMode{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReplaceConnectionReqOptions3TrustMode is optional ReplaceConnectionReqOptions3TrustMode.
+type OptReplaceConnectionReqOptions3TrustMode struct {
+	Value ReplaceConnectionReqOptions3TrustMode
+	Set   bool
+}
+
+// IsSet returns true if OptReplaceConnectionReqOptions3TrustMode was set.
+func (o OptReplaceConnectionReqOptions3TrustMode) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReplaceConnectionReqOptions3TrustMode) Reset() {
+	var v ReplaceConnectionReqOptions3TrustMode
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReplaceConnectionReqOptions3TrustMode) SetTo(v ReplaceConnectionReqOptions3TrustMode) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReplaceConnectionReqOptions3TrustMode) Get() (v ReplaceConnectionReqOptions3TrustMode, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReplaceConnectionReqOptions3TrustMode) Or(d ReplaceConnectionReqOptions3TrustMode) ReplaceConnectionReqOptions3TrustMode {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReplaceConnectionReqOptions3UpstreamParams returns new OptReplaceConnectionReqOptions3UpstreamParams with value set to v.
+func NewOptReplaceConnectionReqOptions3UpstreamParams(v ReplaceConnectionReqOptions3UpstreamParams) OptReplaceConnectionReqOptions3UpstreamParams {
+	return OptReplaceConnectionReqOptions3UpstreamParams{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReplaceConnectionReqOptions3UpstreamParams is optional ReplaceConnectionReqOptions3UpstreamParams.
+type OptReplaceConnectionReqOptions3UpstreamParams struct {
+	Value ReplaceConnectionReqOptions3UpstreamParams
+	Set   bool
+}
+
+// IsSet returns true if OptReplaceConnectionReqOptions3UpstreamParams was set.
+func (o OptReplaceConnectionReqOptions3UpstreamParams) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReplaceConnectionReqOptions3UpstreamParams) Reset() {
+	var v ReplaceConnectionReqOptions3UpstreamParams
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReplaceConnectionReqOptions3UpstreamParams) SetTo(v ReplaceConnectionReqOptions3UpstreamParams) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReplaceConnectionReqOptions3UpstreamParams) Get() (v ReplaceConnectionReqOptions3UpstreamParams, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReplaceConnectionReqOptions3UpstreamParams) Or(d ReplaceConnectionReqOptions3UpstreamParams) ReplaceConnectionReqOptions3UpstreamParams {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -20670,6 +26011,98 @@ func (o OptString) Or(d string) string {
 	return d
 }
 
+// NewOptUpdateApplicationNativeAppReqAttestationRequirement returns new OptUpdateApplicationNativeAppReqAttestationRequirement with value set to v.
+func NewOptUpdateApplicationNativeAppReqAttestationRequirement(v UpdateApplicationNativeAppReqAttestationRequirement) OptUpdateApplicationNativeAppReqAttestationRequirement {
+	return OptUpdateApplicationNativeAppReqAttestationRequirement{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUpdateApplicationNativeAppReqAttestationRequirement is optional UpdateApplicationNativeAppReqAttestationRequirement.
+type OptUpdateApplicationNativeAppReqAttestationRequirement struct {
+	Value UpdateApplicationNativeAppReqAttestationRequirement
+	Set   bool
+}
+
+// IsSet returns true if OptUpdateApplicationNativeAppReqAttestationRequirement was set.
+func (o OptUpdateApplicationNativeAppReqAttestationRequirement) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUpdateApplicationNativeAppReqAttestationRequirement) Reset() {
+	var v UpdateApplicationNativeAppReqAttestationRequirement
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUpdateApplicationNativeAppReqAttestationRequirement) SetTo(v UpdateApplicationNativeAppReqAttestationRequirement) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUpdateApplicationNativeAppReqAttestationRequirement) Get() (v UpdateApplicationNativeAppReqAttestationRequirement, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUpdateApplicationNativeAppReqAttestationRequirement) Or(d UpdateApplicationNativeAppReqAttestationRequirement) UpdateApplicationNativeAppReqAttestationRequirement {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptUpdateApplicationNativeSignInReqPasskeyRequirement returns new OptUpdateApplicationNativeSignInReqPasskeyRequirement with value set to v.
+func NewOptUpdateApplicationNativeSignInReqPasskeyRequirement(v UpdateApplicationNativeSignInReqPasskeyRequirement) OptUpdateApplicationNativeSignInReqPasskeyRequirement {
+	return OptUpdateApplicationNativeSignInReqPasskeyRequirement{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUpdateApplicationNativeSignInReqPasskeyRequirement is optional UpdateApplicationNativeSignInReqPasskeyRequirement.
+type OptUpdateApplicationNativeSignInReqPasskeyRequirement struct {
+	Value UpdateApplicationNativeSignInReqPasskeyRequirement
+	Set   bool
+}
+
+// IsSet returns true if OptUpdateApplicationNativeSignInReqPasskeyRequirement was set.
+func (o OptUpdateApplicationNativeSignInReqPasskeyRequirement) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUpdateApplicationNativeSignInReqPasskeyRequirement) Reset() {
+	var v UpdateApplicationNativeSignInReqPasskeyRequirement
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUpdateApplicationNativeSignInReqPasskeyRequirement) SetTo(v UpdateApplicationNativeSignInReqPasskeyRequirement) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUpdateApplicationNativeSignInReqPasskeyRequirement) Get() (v UpdateApplicationNativeSignInReqPasskeyRequirement, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUpdateApplicationNativeSignInReqPasskeyRequirement) Or(d UpdateApplicationNativeSignInReqPasskeyRequirement) UpdateApplicationNativeSignInReqPasskeyRequirement {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptUpdateApplicationReq returns new OptUpdateApplicationReq with value set to v.
 func NewOptUpdateApplicationReq(v UpdateApplicationReq) OptUpdateApplicationReq {
 	return OptUpdateApplicationReq{
@@ -20762,6 +26195,52 @@ func (o OptUpdateConnectionReqOptions) Or(d UpdateConnectionReqOptions) UpdateCo
 	return d
 }
 
+// NewOptUpdateConnectionReqOptions0TrustMode returns new OptUpdateConnectionReqOptions0TrustMode with value set to v.
+func NewOptUpdateConnectionReqOptions0TrustMode(v UpdateConnectionReqOptions0TrustMode) OptUpdateConnectionReqOptions0TrustMode {
+	return OptUpdateConnectionReqOptions0TrustMode{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUpdateConnectionReqOptions0TrustMode is optional UpdateConnectionReqOptions0TrustMode.
+type OptUpdateConnectionReqOptions0TrustMode struct {
+	Value UpdateConnectionReqOptions0TrustMode
+	Set   bool
+}
+
+// IsSet returns true if OptUpdateConnectionReqOptions0TrustMode was set.
+func (o OptUpdateConnectionReqOptions0TrustMode) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUpdateConnectionReqOptions0TrustMode) Reset() {
+	var v UpdateConnectionReqOptions0TrustMode
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUpdateConnectionReqOptions0TrustMode) SetTo(v UpdateConnectionReqOptions0TrustMode) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUpdateConnectionReqOptions0TrustMode) Get() (v UpdateConnectionReqOptions0TrustMode, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUpdateConnectionReqOptions0TrustMode) Or(d UpdateConnectionReqOptions0TrustMode) UpdateConnectionReqOptions0TrustMode {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptUpdateConnectionReqOptions1SSOButtonDisplay returns new OptUpdateConnectionReqOptions1SSOButtonDisplay with value set to v.
 func NewOptUpdateConnectionReqOptions1SSOButtonDisplay(v UpdateConnectionReqOptions1SSOButtonDisplay) OptUpdateConnectionReqOptions1SSOButtonDisplay {
 	return OptUpdateConnectionReqOptions1SSOButtonDisplay{
@@ -20802,6 +26281,52 @@ func (o OptUpdateConnectionReqOptions1SSOButtonDisplay) Get() (v UpdateConnectio
 
 // Or returns value if set, or given parameter if does not.
 func (o OptUpdateConnectionReqOptions1SSOButtonDisplay) Or(d UpdateConnectionReqOptions1SSOButtonDisplay) UpdateConnectionReqOptions1SSOButtonDisplay {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptUpdateConnectionReqOptions1TrustMode returns new OptUpdateConnectionReqOptions1TrustMode with value set to v.
+func NewOptUpdateConnectionReqOptions1TrustMode(v UpdateConnectionReqOptions1TrustMode) OptUpdateConnectionReqOptions1TrustMode {
+	return OptUpdateConnectionReqOptions1TrustMode{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUpdateConnectionReqOptions1TrustMode is optional UpdateConnectionReqOptions1TrustMode.
+type OptUpdateConnectionReqOptions1TrustMode struct {
+	Value UpdateConnectionReqOptions1TrustMode
+	Set   bool
+}
+
+// IsSet returns true if OptUpdateConnectionReqOptions1TrustMode was set.
+func (o OptUpdateConnectionReqOptions1TrustMode) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUpdateConnectionReqOptions1TrustMode) Reset() {
+	var v UpdateConnectionReqOptions1TrustMode
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUpdateConnectionReqOptions1TrustMode) SetTo(v UpdateConnectionReqOptions1TrustMode) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUpdateConnectionReqOptions1TrustMode) Get() (v UpdateConnectionReqOptions1TrustMode, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUpdateConnectionReqOptions1TrustMode) Or(d UpdateConnectionReqOptions1TrustMode) UpdateConnectionReqOptions1TrustMode {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -21038,6 +26563,52 @@ func (o OptUpdateConnectionReqOptions2SignRequestAlgorithm) Or(d UpdateConnectio
 	return d
 }
 
+// NewOptUpdateConnectionReqOptions2TrustMode returns new OptUpdateConnectionReqOptions2TrustMode with value set to v.
+func NewOptUpdateConnectionReqOptions2TrustMode(v UpdateConnectionReqOptions2TrustMode) OptUpdateConnectionReqOptions2TrustMode {
+	return OptUpdateConnectionReqOptions2TrustMode{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUpdateConnectionReqOptions2TrustMode is optional UpdateConnectionReqOptions2TrustMode.
+type OptUpdateConnectionReqOptions2TrustMode struct {
+	Value UpdateConnectionReqOptions2TrustMode
+	Set   bool
+}
+
+// IsSet returns true if OptUpdateConnectionReqOptions2TrustMode was set.
+func (o OptUpdateConnectionReqOptions2TrustMode) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUpdateConnectionReqOptions2TrustMode) Reset() {
+	var v UpdateConnectionReqOptions2TrustMode
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUpdateConnectionReqOptions2TrustMode) SetTo(v UpdateConnectionReqOptions2TrustMode) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUpdateConnectionReqOptions2TrustMode) Get() (v UpdateConnectionReqOptions2TrustMode, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUpdateConnectionReqOptions2TrustMode) Or(d UpdateConnectionReqOptions2TrustMode) UpdateConnectionReqOptions2TrustMode {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptUpdateConnectionReqOptions2UpstreamParams returns new OptUpdateConnectionReqOptions2UpstreamParams with value set to v.
 func NewOptUpdateConnectionReqOptions2UpstreamParams(v UpdateConnectionReqOptions2UpstreamParams) OptUpdateConnectionReqOptions2UpstreamParams {
 	return OptUpdateConnectionReqOptions2UpstreamParams{
@@ -21078,6 +26649,144 @@ func (o OptUpdateConnectionReqOptions2UpstreamParams) Get() (v UpdateConnectionR
 
 // Or returns value if set, or given parameter if does not.
 func (o OptUpdateConnectionReqOptions2UpstreamParams) Or(d UpdateConnectionReqOptions2UpstreamParams) UpdateConnectionReqOptions2UpstreamParams {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptUpdateConnectionReqOptions3SSOButtonDisplay returns new OptUpdateConnectionReqOptions3SSOButtonDisplay with value set to v.
+func NewOptUpdateConnectionReqOptions3SSOButtonDisplay(v UpdateConnectionReqOptions3SSOButtonDisplay) OptUpdateConnectionReqOptions3SSOButtonDisplay {
+	return OptUpdateConnectionReqOptions3SSOButtonDisplay{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUpdateConnectionReqOptions3SSOButtonDisplay is optional UpdateConnectionReqOptions3SSOButtonDisplay.
+type OptUpdateConnectionReqOptions3SSOButtonDisplay struct {
+	Value UpdateConnectionReqOptions3SSOButtonDisplay
+	Set   bool
+}
+
+// IsSet returns true if OptUpdateConnectionReqOptions3SSOButtonDisplay was set.
+func (o OptUpdateConnectionReqOptions3SSOButtonDisplay) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUpdateConnectionReqOptions3SSOButtonDisplay) Reset() {
+	var v UpdateConnectionReqOptions3SSOButtonDisplay
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUpdateConnectionReqOptions3SSOButtonDisplay) SetTo(v UpdateConnectionReqOptions3SSOButtonDisplay) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUpdateConnectionReqOptions3SSOButtonDisplay) Get() (v UpdateConnectionReqOptions3SSOButtonDisplay, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUpdateConnectionReqOptions3SSOButtonDisplay) Or(d UpdateConnectionReqOptions3SSOButtonDisplay) UpdateConnectionReqOptions3SSOButtonDisplay {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptUpdateConnectionReqOptions3TrustMode returns new OptUpdateConnectionReqOptions3TrustMode with value set to v.
+func NewOptUpdateConnectionReqOptions3TrustMode(v UpdateConnectionReqOptions3TrustMode) OptUpdateConnectionReqOptions3TrustMode {
+	return OptUpdateConnectionReqOptions3TrustMode{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUpdateConnectionReqOptions3TrustMode is optional UpdateConnectionReqOptions3TrustMode.
+type OptUpdateConnectionReqOptions3TrustMode struct {
+	Value UpdateConnectionReqOptions3TrustMode
+	Set   bool
+}
+
+// IsSet returns true if OptUpdateConnectionReqOptions3TrustMode was set.
+func (o OptUpdateConnectionReqOptions3TrustMode) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUpdateConnectionReqOptions3TrustMode) Reset() {
+	var v UpdateConnectionReqOptions3TrustMode
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUpdateConnectionReqOptions3TrustMode) SetTo(v UpdateConnectionReqOptions3TrustMode) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUpdateConnectionReqOptions3TrustMode) Get() (v UpdateConnectionReqOptions3TrustMode, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUpdateConnectionReqOptions3TrustMode) Or(d UpdateConnectionReqOptions3TrustMode) UpdateConnectionReqOptions3TrustMode {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptUpdateConnectionReqOptions3UpstreamParams returns new OptUpdateConnectionReqOptions3UpstreamParams with value set to v.
+func NewOptUpdateConnectionReqOptions3UpstreamParams(v UpdateConnectionReqOptions3UpstreamParams) OptUpdateConnectionReqOptions3UpstreamParams {
+	return OptUpdateConnectionReqOptions3UpstreamParams{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUpdateConnectionReqOptions3UpstreamParams is optional UpdateConnectionReqOptions3UpstreamParams.
+type OptUpdateConnectionReqOptions3UpstreamParams struct {
+	Value UpdateConnectionReqOptions3UpstreamParams
+	Set   bool
+}
+
+// IsSet returns true if OptUpdateConnectionReqOptions3UpstreamParams was set.
+func (o OptUpdateConnectionReqOptions3UpstreamParams) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUpdateConnectionReqOptions3UpstreamParams) Reset() {
+	var v UpdateConnectionReqOptions3UpstreamParams
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUpdateConnectionReqOptions3UpstreamParams) SetTo(v UpdateConnectionReqOptions3UpstreamParams) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUpdateConnectionReqOptions3UpstreamParams) Get() (v UpdateConnectionReqOptions3UpstreamParams, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUpdateConnectionReqOptions3UpstreamParams) Or(d UpdateConnectionReqOptions3UpstreamParams) UpdateConnectionReqOptions3UpstreamParams {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -21176,6 +26885,52 @@ func (o OptUpdateOrganizationPasskeyReqPolicy) Or(d UpdateOrganizationPasskeyReq
 	return d
 }
 
+// NewOptUpdateOrganizationPermissionReq returns new OptUpdateOrganizationPermissionReq with value set to v.
+func NewOptUpdateOrganizationPermissionReq(v UpdateOrganizationPermissionReq) OptUpdateOrganizationPermissionReq {
+	return OptUpdateOrganizationPermissionReq{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUpdateOrganizationPermissionReq is optional UpdateOrganizationPermissionReq.
+type OptUpdateOrganizationPermissionReq struct {
+	Value UpdateOrganizationPermissionReq
+	Set   bool
+}
+
+// IsSet returns true if OptUpdateOrganizationPermissionReq was set.
+func (o OptUpdateOrganizationPermissionReq) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUpdateOrganizationPermissionReq) Reset() {
+	var v UpdateOrganizationPermissionReq
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUpdateOrganizationPermissionReq) SetTo(v UpdateOrganizationPermissionReq) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUpdateOrganizationPermissionReq) Get() (v UpdateOrganizationPermissionReq, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUpdateOrganizationPermissionReq) Or(d UpdateOrganizationPermissionReq) UpdateOrganizationPermissionReq {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptUpdateOrganizationReq returns new OptUpdateOrganizationReq with value set to v.
 func NewOptUpdateOrganizationReq(v UpdateOrganizationReq) OptUpdateOrganizationReq {
 	return OptUpdateOrganizationReq{
@@ -21262,6 +27017,52 @@ func (o OptUpdateOrganizationReqThemeCode) Get() (v UpdateOrganizationReqThemeCo
 
 // Or returns value if set, or given parameter if does not.
 func (o OptUpdateOrganizationReqThemeCode) Or(d UpdateOrganizationReqThemeCode) UpdateOrganizationReqThemeCode {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptUpdateOrganizationRoleReq returns new OptUpdateOrganizationRoleReq with value set to v.
+func NewOptUpdateOrganizationRoleReq(v UpdateOrganizationRoleReq) OptUpdateOrganizationRoleReq {
+	return OptUpdateOrganizationRoleReq{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUpdateOrganizationRoleReq is optional UpdateOrganizationRoleReq.
+type OptUpdateOrganizationRoleReq struct {
+	Value UpdateOrganizationRoleReq
+	Set   bool
+}
+
+// IsSet returns true if OptUpdateOrganizationRoleReq was set.
+func (o OptUpdateOrganizationRoleReq) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUpdateOrganizationRoleReq) Reset() {
+	var v UpdateOrganizationRoleReq
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUpdateOrganizationRoleReq) SetTo(v UpdateOrganizationRoleReq) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUpdateOrganizationRoleReq) Get() (v UpdateOrganizationRoleReq, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUpdateOrganizationRoleReq) Or(d UpdateOrganizationRoleReq) UpdateOrganizationRoleReq {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -21934,6 +27735,189 @@ func (s *OrganizationItemSchema) SetIsAutoMembershipEnabled(val OptBool) {
 	s.IsAutoMembershipEnabled = val
 }
 
+// A permission an organization owns. Only that organization's own roles can hold it.
+// Ref: #/components/schemas/organization_permission
+type OrganizationPermission struct {
+	// The permission's ID.
+	ID OptString `json:"id"`
+	// The permission identifier to use in code. Unique within the organization, and never the same as a
+	// business-wide permission's key.
+	Key OptString `json:"key"`
+	// The permission's name.
+	Name OptString `json:"name"`
+	// The permission's description.
+	Description OptNilString `json:"description"`
+	// When the permission was created.
+	CreatedOn OptDateTime `json:"created_on"`
+}
+
+// GetID returns the value of ID.
+func (s *OrganizationPermission) GetID() OptString {
+	return s.ID
+}
+
+// GetKey returns the value of Key.
+func (s *OrganizationPermission) GetKey() OptString {
+	return s.Key
+}
+
+// GetName returns the value of Name.
+func (s *OrganizationPermission) GetName() OptString {
+	return s.Name
+}
+
+// GetDescription returns the value of Description.
+func (s *OrganizationPermission) GetDescription() OptNilString {
+	return s.Description
+}
+
+// GetCreatedOn returns the value of CreatedOn.
+func (s *OrganizationPermission) GetCreatedOn() OptDateTime {
+	return s.CreatedOn
+}
+
+// SetID sets the value of ID.
+func (s *OrganizationPermission) SetID(val OptString) {
+	s.ID = val
+}
+
+// SetKey sets the value of Key.
+func (s *OrganizationPermission) SetKey(val OptString) {
+	s.Key = val
+}
+
+// SetName sets the value of Name.
+func (s *OrganizationPermission) SetName(val OptString) {
+	s.Name = val
+}
+
+// SetDescription sets the value of Description.
+func (s *OrganizationPermission) SetDescription(val OptNilString) {
+	s.Description = val
+}
+
+// SetCreatedOn sets the value of CreatedOn.
+func (s *OrganizationPermission) SetCreatedOn(val OptDateTime) {
+	s.CreatedOn = val
+}
+
+// A role an organization owns. It can only be assigned to members of that organization.
+// Ref: #/components/schemas/organization_role
+type OrganizationRole struct {
+	// The role's ID.
+	ID OptString `json:"id"`
+	// The role identifier to use in code. Unique within the organization, and never the same as a
+	// business-wide role's key.
+	Key OptString `json:"key"`
+	// The role's name.
+	Name OptString `json:"name"`
+	// The role's description.
+	Description OptNilString `json:"description"`
+	// The permissions the role grants.
+	Permissions []OrganizationRolePermissionsItem `json:"permissions"`
+	// When the role was created.
+	CreatedOn OptDateTime `json:"created_on"`
+}
+
+// GetID returns the value of ID.
+func (s *OrganizationRole) GetID() OptString {
+	return s.ID
+}
+
+// GetKey returns the value of Key.
+func (s *OrganizationRole) GetKey() OptString {
+	return s.Key
+}
+
+// GetName returns the value of Name.
+func (s *OrganizationRole) GetName() OptString {
+	return s.Name
+}
+
+// GetDescription returns the value of Description.
+func (s *OrganizationRole) GetDescription() OptNilString {
+	return s.Description
+}
+
+// GetPermissions returns the value of Permissions.
+func (s *OrganizationRole) GetPermissions() []OrganizationRolePermissionsItem {
+	return s.Permissions
+}
+
+// GetCreatedOn returns the value of CreatedOn.
+func (s *OrganizationRole) GetCreatedOn() OptDateTime {
+	return s.CreatedOn
+}
+
+// SetID sets the value of ID.
+func (s *OrganizationRole) SetID(val OptString) {
+	s.ID = val
+}
+
+// SetKey sets the value of Key.
+func (s *OrganizationRole) SetKey(val OptString) {
+	s.Key = val
+}
+
+// SetName sets the value of Name.
+func (s *OrganizationRole) SetName(val OptString) {
+	s.Name = val
+}
+
+// SetDescription sets the value of Description.
+func (s *OrganizationRole) SetDescription(val OptNilString) {
+	s.Description = val
+}
+
+// SetPermissions sets the value of Permissions.
+func (s *OrganizationRole) SetPermissions(val []OrganizationRolePermissionsItem) {
+	s.Permissions = val
+}
+
+// SetCreatedOn sets the value of CreatedOn.
+func (s *OrganizationRole) SetCreatedOn(val OptDateTime) {
+	s.CreatedOn = val
+}
+
+type OrganizationRolePermissionsItem struct {
+	// The permission's ID.
+	ID OptString `json:"id"`
+	// The permission identifier to use in code.
+	Key OptString `json:"key"`
+	// The permission's name.
+	Name OptString `json:"name"`
+}
+
+// GetID returns the value of ID.
+func (s *OrganizationRolePermissionsItem) GetID() OptString {
+	return s.ID
+}
+
+// GetKey returns the value of Key.
+func (s *OrganizationRolePermissionsItem) GetKey() OptString {
+	return s.Key
+}
+
+// GetName returns the value of Name.
+func (s *OrganizationRolePermissionsItem) GetName() OptString {
+	return s.Name
+}
+
+// SetID sets the value of ID.
+func (s *OrganizationRolePermissionsItem) SetID(val OptString) {
+	s.ID = val
+}
+
+// SetKey sets the value of Key.
+func (s *OrganizationRolePermissionsItem) SetKey(val OptString) {
+	s.Key = val
+}
+
+// SetName sets the value of Name.
+func (s *OrganizationRolePermissionsItem) SetName(val OptString) {
+	s.Name = val
+}
+
 // Ref: #/components/schemas/organization_user
 type OrganizationUser struct {
 	// The unique ID for the user.
@@ -22189,6 +28173,9 @@ type Permissions struct {
 	Name OptString `json:"name"`
 	// The permission's description.
 	Description OptString `json:"description"`
+	// Whether organizations can put this permission into roles of their own. Only these permissions can
+	// be used in organization-managed roles.
+	IsOrganizationRoleAssignable OptBool `json:"is_organization_role_assignable"`
 }
 
 // GetID returns the value of ID.
@@ -22211,6 +28198,11 @@ func (s *Permissions) GetDescription() OptString {
 	return s.Description
 }
 
+// GetIsOrganizationRoleAssignable returns the value of IsOrganizationRoleAssignable.
+func (s *Permissions) GetIsOrganizationRoleAssignable() OptBool {
+	return s.IsOrganizationRoleAssignable
+}
+
 // SetID sets the value of ID.
 func (s *Permissions) SetID(val OptString) {
 	s.ID = val
@@ -22231,6 +28223,11 @@ func (s *Permissions) SetDescription(val OptString) {
 	s.Description = val
 }
 
+// SetIsOrganizationRoleAssignable sets the value of IsOrganizationRoleAssignable.
+func (s *Permissions) SetIsOrganizationRoleAssignable(val OptBool) {
+	s.IsOrganizationRoleAssignable = val
+}
+
 // Ref: #/components/schemas/property
 type Property struct {
 	ID              OptString `json:"id"`
@@ -22239,6 +28236,12 @@ type Property struct {
 	IsPrivate       OptBool   `json:"is_private"`
 	Description     OptString `json:"description"`
 	IsKindeProperty OptBool   `json:"is_kinde_property"`
+	// The property type, for example `single_line_text`, `multi_line_text` or `boolean`.
+	Type OptNilString `json:"type"`
+	// What the property applies to, `usr` for users, `org` for organizations or `app` for applications.
+	Context OptNilString `json:"context"`
+	// The ID of the category the property belongs to.
+	CategoryID OptNilString `json:"category_id"`
 }
 
 // GetID returns the value of ID.
@@ -22271,6 +28274,21 @@ func (s *Property) GetIsKindeProperty() OptBool {
 	return s.IsKindeProperty
 }
 
+// GetType returns the value of Type.
+func (s *Property) GetType() OptNilString {
+	return s.Type
+}
+
+// GetContext returns the value of Context.
+func (s *Property) GetContext() OptNilString {
+	return s.Context
+}
+
+// GetCategoryID returns the value of CategoryID.
+func (s *Property) GetCategoryID() OptNilString {
+	return s.CategoryID
+}
+
 // SetID sets the value of ID.
 func (s *Property) SetID(val OptString) {
 	s.ID = val
@@ -22299,6 +28317,21 @@ func (s *Property) SetDescription(val OptString) {
 // SetIsKindeProperty sets the value of IsKindeProperty.
 func (s *Property) SetIsKindeProperty(val OptBool) {
 	s.IsKindeProperty = val
+}
+
+// SetType sets the value of Type.
+func (s *Property) SetType(val OptNilString) {
+	s.Type = val
+}
+
+// SetContext sets the value of Context.
+func (s *Property) SetContext(val OptNilString) {
+	s.Context = val
+}
+
+// SetCategoryID sets the value of CategoryID.
+func (s *Property) SetCategoryID(val OptNilString) {
+	s.CategoryID = val
 }
 
 // Ref: #/components/schemas/property_value
@@ -22635,8 +28668,10 @@ type ReplaceConnectionReq struct {
 	// The public-facing name of the connection.
 	DisplayName OptString `json:"display_name"`
 	// Client IDs of applications in which this connection is to be enabled.
-	EnabledApplications []string                       `json:"enabled_applications"`
-	Options             OptReplaceConnectionReqOptions `json:"options"`
+	EnabledApplications []string `json:"enabled_applications"`
+	// Connection options for the strategy. For SAML, Microsoft Entra ID (OAuth 2.0) and OpenID Connect
+	// strategies, an option not listed for the strategy is rejected with INVALID_OPTIONS.
+	Options OptReplaceConnectionReqOptions `json:"options"`
 }
 
 // GetName returns the value of Name.
@@ -22679,12 +28714,15 @@ func (s *ReplaceConnectionReq) SetOptions(val OptReplaceConnectionReqOptions) {
 	s.Options = val
 }
 
+// Connection options for the strategy. For SAML, Microsoft Entra ID (OAuth 2.0) and OpenID Connect
+// strategies, an option not listed for the strategy is rejected with INVALID_OPTIONS.
 // ReplaceConnectionReqOptions represents sum type.
 type ReplaceConnectionReqOptions struct {
 	Type                         ReplaceConnectionReqOptionsType // switch on this field
 	ReplaceConnectionReqOptions0 ReplaceConnectionReqOptions0
 	ReplaceConnectionReqOptions1 ReplaceConnectionReqOptions1
 	ReplaceConnectionReqOptions2 ReplaceConnectionReqOptions2
+	ReplaceConnectionReqOptions3 ReplaceConnectionReqOptions3
 }
 
 // ReplaceConnectionReqOptionsType is oneOf type of ReplaceConnectionReqOptions.
@@ -22695,6 +28733,7 @@ const (
 	ReplaceConnectionReqOptions0ReplaceConnectionReqOptions ReplaceConnectionReqOptionsType = "ReplaceConnectionReqOptions0"
 	ReplaceConnectionReqOptions1ReplaceConnectionReqOptions ReplaceConnectionReqOptionsType = "ReplaceConnectionReqOptions1"
 	ReplaceConnectionReqOptions2ReplaceConnectionReqOptions ReplaceConnectionReqOptionsType = "ReplaceConnectionReqOptions2"
+	ReplaceConnectionReqOptions3ReplaceConnectionReqOptions ReplaceConnectionReqOptionsType = "ReplaceConnectionReqOptions3"
 )
 
 // IsReplaceConnectionReqOptions0 reports whether ReplaceConnectionReqOptions is ReplaceConnectionReqOptions0.
@@ -22710,6 +28749,11 @@ func (s ReplaceConnectionReqOptions) IsReplaceConnectionReqOptions1() bool {
 // IsReplaceConnectionReqOptions2 reports whether ReplaceConnectionReqOptions is ReplaceConnectionReqOptions2.
 func (s ReplaceConnectionReqOptions) IsReplaceConnectionReqOptions2() bool {
 	return s.Type == ReplaceConnectionReqOptions2ReplaceConnectionReqOptions
+}
+
+// IsReplaceConnectionReqOptions3 reports whether ReplaceConnectionReqOptions is ReplaceConnectionReqOptions3.
+func (s ReplaceConnectionReqOptions) IsReplaceConnectionReqOptions3() bool {
+	return s.Type == ReplaceConnectionReqOptions3ReplaceConnectionReqOptions
 }
 
 // SetReplaceConnectionReqOptions0 sets ReplaceConnectionReqOptions to ReplaceConnectionReqOptions0.
@@ -22775,6 +28819,27 @@ func NewReplaceConnectionReqOptions2ReplaceConnectionReqOptions(v ReplaceConnect
 	return s
 }
 
+// SetReplaceConnectionReqOptions3 sets ReplaceConnectionReqOptions to ReplaceConnectionReqOptions3.
+func (s *ReplaceConnectionReqOptions) SetReplaceConnectionReqOptions3(v ReplaceConnectionReqOptions3) {
+	s.Type = ReplaceConnectionReqOptions3ReplaceConnectionReqOptions
+	s.ReplaceConnectionReqOptions3 = v
+}
+
+// GetReplaceConnectionReqOptions3 returns ReplaceConnectionReqOptions3 and true boolean if ReplaceConnectionReqOptions is ReplaceConnectionReqOptions3.
+func (s ReplaceConnectionReqOptions) GetReplaceConnectionReqOptions3() (v ReplaceConnectionReqOptions3, ok bool) {
+	if !s.IsReplaceConnectionReqOptions3() {
+		return v, false
+	}
+	return s.ReplaceConnectionReqOptions3, true
+}
+
+// NewReplaceConnectionReqOptions3ReplaceConnectionReqOptions returns new ReplaceConnectionReqOptions from ReplaceConnectionReqOptions3.
+func NewReplaceConnectionReqOptions3ReplaceConnectionReqOptions(v ReplaceConnectionReqOptions3) ReplaceConnectionReqOptions {
+	var s ReplaceConnectionReqOptions
+	s.SetReplaceConnectionReqOptions3(v)
+	return s
+}
+
 // Social connection options (e.g., Google SSO).
 type ReplaceConnectionReqOptions0 struct {
 	// OAuth client ID.
@@ -22783,8 +28848,21 @@ type ReplaceConnectionReqOptions0 struct {
 	ClientSecret OptString `json:"client_secret"`
 	// Use custom domain callback URL.
 	IsUseCustomDomain OptBool `json:"is_use_custom_domain"`
-	// Trust this connection for account merging.
+	// Deprecated. Use trust_mode instead. true maps to trust_mode trust, false to none. Ignored when
+	// trust_mode is also sent. On update, a stored mode is kept unless this flag contradicts it (false
+	// clears trust, true sets trust). Echoing false does not clear validate.
+	//
+	// Deprecated: schema marks this property as deprecated.
 	IsTrusted OptBool `json:"is_trusted"`
+	// How email addresses from this connection are trusted for account merging. none never merges on
+	// email alone; validate sends a one-time code to the address on the first sign-in through the
+	// connection, and creates or merges the user only once it is verified; trust merges immediately.
+	TrustMode OptReplaceConnectionReqOptions0TrustMode `json:"trust_mode"`
+	// Allow passkeys for users of this connection. When true, users are offered passkey setup after
+	// signing in with this connection (required when the passkey policy is mandatory). Home realm never
+	// sends users to a social connection, so a passkey sign-in has nothing to skip here. When omitted,
+	// the current value is kept.
+	IsPasskeyAllowed OptBool `json:"is_passkey_allowed"`
 }
 
 // GetClientID returns the value of ClientID.
@@ -22807,6 +28885,16 @@ func (s *ReplaceConnectionReqOptions0) GetIsTrusted() OptBool {
 	return s.IsTrusted
 }
 
+// GetTrustMode returns the value of TrustMode.
+func (s *ReplaceConnectionReqOptions0) GetTrustMode() OptReplaceConnectionReqOptions0TrustMode {
+	return s.TrustMode
+}
+
+// GetIsPasskeyAllowed returns the value of IsPasskeyAllowed.
+func (s *ReplaceConnectionReqOptions0) GetIsPasskeyAllowed() OptBool {
+	return s.IsPasskeyAllowed
+}
+
 // SetClientID sets the value of ClientID.
 func (s *ReplaceConnectionReqOptions0) SetClientID(val OptString) {
 	s.ClientID = val
@@ -22825,6 +28913,67 @@ func (s *ReplaceConnectionReqOptions0) SetIsUseCustomDomain(val OptBool) {
 // SetIsTrusted sets the value of IsTrusted.
 func (s *ReplaceConnectionReqOptions0) SetIsTrusted(val OptBool) {
 	s.IsTrusted = val
+}
+
+// SetTrustMode sets the value of TrustMode.
+func (s *ReplaceConnectionReqOptions0) SetTrustMode(val OptReplaceConnectionReqOptions0TrustMode) {
+	s.TrustMode = val
+}
+
+// SetIsPasskeyAllowed sets the value of IsPasskeyAllowed.
+func (s *ReplaceConnectionReqOptions0) SetIsPasskeyAllowed(val OptBool) {
+	s.IsPasskeyAllowed = val
+}
+
+// How email addresses from this connection are trusted for account merging. none never merges on
+// email alone; validate sends a one-time code to the address on the first sign-in through the
+// connection, and creates or merges the user only once it is verified; trust merges immediately.
+type ReplaceConnectionReqOptions0TrustMode string
+
+const (
+	ReplaceConnectionReqOptions0TrustModeNone     ReplaceConnectionReqOptions0TrustMode = "none"
+	ReplaceConnectionReqOptions0TrustModeValidate ReplaceConnectionReqOptions0TrustMode = "validate"
+	ReplaceConnectionReqOptions0TrustModeTrust    ReplaceConnectionReqOptions0TrustMode = "trust"
+)
+
+// AllValues returns all ReplaceConnectionReqOptions0TrustMode values.
+func (ReplaceConnectionReqOptions0TrustMode) AllValues() []ReplaceConnectionReqOptions0TrustMode {
+	return []ReplaceConnectionReqOptions0TrustMode{
+		ReplaceConnectionReqOptions0TrustModeNone,
+		ReplaceConnectionReqOptions0TrustModeValidate,
+		ReplaceConnectionReqOptions0TrustModeTrust,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReplaceConnectionReqOptions0TrustMode) MarshalText() ([]byte, error) {
+	switch s {
+	case ReplaceConnectionReqOptions0TrustModeNone:
+		return []byte(s), nil
+	case ReplaceConnectionReqOptions0TrustModeValidate:
+		return []byte(s), nil
+	case ReplaceConnectionReqOptions0TrustModeTrust:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReplaceConnectionReqOptions0TrustMode) UnmarshalText(data []byte) error {
+	switch ReplaceConnectionReqOptions0TrustMode(data) {
+	case ReplaceConnectionReqOptions0TrustModeNone:
+		*s = ReplaceConnectionReqOptions0TrustModeNone
+		return nil
+	case ReplaceConnectionReqOptions0TrustModeValidate:
+		*s = ReplaceConnectionReqOptions0TrustModeValidate
+		return nil
+	case ReplaceConnectionReqOptions0TrustModeTrust:
+		*s = ReplaceConnectionReqOptions0TrustModeTrust
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Azure AD connection options.
@@ -22860,8 +29009,30 @@ type ReplaceConnectionReqOptions1 struct {
 	UpstreamParams OptReplaceConnectionReqOptions1UpstreamParams `json:"upstream_params"`
 	// Use custom domain callback URL.
 	IsUseCustomDomain OptBool `json:"is_use_custom_domain"`
-	// Trust this connection for account merging.
+	// Deprecated. Use trust_mode instead. true maps to trust_mode trust, false to none. Ignored when
+	// trust_mode is also sent. On update, a stored mode is kept unless this flag contradicts it (false
+	// clears trust, true sets trust). Echoing false does not clear validate.
+	//
+	// Deprecated: schema marks this property as deprecated.
 	IsTrusted OptBool `json:"is_trusted"`
+	// How email addresses from this connection are trusted for account merging. none never merges on
+	// email alone; validate sends a one-time code to the address before it merges with an existing user,
+	// and before it creates a new user when is_strict_mode is false; trust merges immediately. On a
+	// connection that an organization owns, trust acts as validate, because an admin of that
+	// organization can change its identity provider in the self-serve portal.
+	TrustMode OptReplaceConnectionReqOptions1TrustMode `json:"trust_mode"`
+	// Users automatically join the organization that owns this connection when they sign in through it.
+	// Stored on any enterprise connection, but only takes effect once the connection has an owning
+	// organization. When omitted, the current value is kept.
+	IsAutoJoinOrganizationEnabled OptBool `json:"is_auto_join_organization_enabled"`
+	// Allow passkeys for users of this connection. When true, users are offered passkey setup after
+	// signing in with this connection (required when the passkey policy is mandatory), and a passkey
+	// sign-in is not sent to this connection by home realm for a user who has signed in with this
+	// connection before (for a connection an organization owns, also only for its members); anyone else
+	// signs in through the connection once. A passkey sign-in does not contact the identity provider, so
+	// disabling a user there does not stop it; remove the user's passkeys in Kinde as well. When omitted,
+	//  the current value is kept.
+	IsPasskeyAllowed OptBool `json:"is_passkey_allowed"`
 }
 
 // GetClientID returns the value of ClientID.
@@ -22934,6 +29105,21 @@ func (s *ReplaceConnectionReqOptions1) GetIsTrusted() OptBool {
 	return s.IsTrusted
 }
 
+// GetTrustMode returns the value of TrustMode.
+func (s *ReplaceConnectionReqOptions1) GetTrustMode() OptReplaceConnectionReqOptions1TrustMode {
+	return s.TrustMode
+}
+
+// GetIsAutoJoinOrganizationEnabled returns the value of IsAutoJoinOrganizationEnabled.
+func (s *ReplaceConnectionReqOptions1) GetIsAutoJoinOrganizationEnabled() OptBool {
+	return s.IsAutoJoinOrganizationEnabled
+}
+
+// GetIsPasskeyAllowed returns the value of IsPasskeyAllowed.
+func (s *ReplaceConnectionReqOptions1) GetIsPasskeyAllowed() OptBool {
+	return s.IsPasskeyAllowed
+}
+
 // SetClientID sets the value of ClientID.
 func (s *ReplaceConnectionReqOptions1) SetClientID(val OptString) {
 	s.ClientID = val
@@ -23004,6 +29190,21 @@ func (s *ReplaceConnectionReqOptions1) SetIsTrusted(val OptBool) {
 	s.IsTrusted = val
 }
 
+// SetTrustMode sets the value of TrustMode.
+func (s *ReplaceConnectionReqOptions1) SetTrustMode(val OptReplaceConnectionReqOptions1TrustMode) {
+	s.TrustMode = val
+}
+
+// SetIsAutoJoinOrganizationEnabled sets the value of IsAutoJoinOrganizationEnabled.
+func (s *ReplaceConnectionReqOptions1) SetIsAutoJoinOrganizationEnabled(val OptBool) {
+	s.IsAutoJoinOrganizationEnabled = val
+}
+
+// SetIsPasskeyAllowed sets the value of IsPasskeyAllowed.
+func (s *ReplaceConnectionReqOptions1) SetIsPasskeyAllowed(val OptBool) {
+	s.IsPasskeyAllowed = val
+}
+
 // Controls when the SSO sign-in button is shown for this connection. Replaces
 // is_force_show_sso_button. "auto" shows the button unless a home realm domain is set, "show" always
 // shows it, "hide" never shows it. Takes precedence over is_force_show_sso_button when both are sent.
@@ -23049,6 +29250,59 @@ func (s *ReplaceConnectionReqOptions1SSOButtonDisplay) UnmarshalText(data []byte
 		return nil
 	case ReplaceConnectionReqOptions1SSOButtonDisplayHide:
 		*s = ReplaceConnectionReqOptions1SSOButtonDisplayHide
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How email addresses from this connection are trusted for account merging. none never merges on
+// email alone; validate sends a one-time code to the address before it merges with an existing user,
+// and before it creates a new user when is_strict_mode is false; trust merges immediately. On a
+// connection that an organization owns, trust acts as validate, because an admin of that
+// organization can change its identity provider in the self-serve portal.
+type ReplaceConnectionReqOptions1TrustMode string
+
+const (
+	ReplaceConnectionReqOptions1TrustModeNone     ReplaceConnectionReqOptions1TrustMode = "none"
+	ReplaceConnectionReqOptions1TrustModeValidate ReplaceConnectionReqOptions1TrustMode = "validate"
+	ReplaceConnectionReqOptions1TrustModeTrust    ReplaceConnectionReqOptions1TrustMode = "trust"
+)
+
+// AllValues returns all ReplaceConnectionReqOptions1TrustMode values.
+func (ReplaceConnectionReqOptions1TrustMode) AllValues() []ReplaceConnectionReqOptions1TrustMode {
+	return []ReplaceConnectionReqOptions1TrustMode{
+		ReplaceConnectionReqOptions1TrustModeNone,
+		ReplaceConnectionReqOptions1TrustModeValidate,
+		ReplaceConnectionReqOptions1TrustModeTrust,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReplaceConnectionReqOptions1TrustMode) MarshalText() ([]byte, error) {
+	switch s {
+	case ReplaceConnectionReqOptions1TrustModeNone:
+		return []byte(s), nil
+	case ReplaceConnectionReqOptions1TrustModeValidate:
+		return []byte(s), nil
+	case ReplaceConnectionReqOptions1TrustModeTrust:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReplaceConnectionReqOptions1TrustMode) UnmarshalText(data []byte) error {
+	switch ReplaceConnectionReqOptions1TrustMode(data) {
+	case ReplaceConnectionReqOptions1TrustModeNone:
+		*s = ReplaceConnectionReqOptions1TrustModeNone
+		return nil
+	case ReplaceConnectionReqOptions1TrustModeValidate:
+		*s = ReplaceConnectionReqOptions1TrustModeValidate
+		return nil
+	case ReplaceConnectionReqOptions1TrustModeTrust:
+		*s = ReplaceConnectionReqOptions1TrustModeTrust
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -23109,10 +29363,43 @@ type ReplaceConnectionReqOptions2 struct {
 	SamlSigningCertificate OptString `json:"saml_signing_certificate"`
 	// Private key associated with the signing certificate.
 	SamlSigningPrivateKey OptString `json:"saml_signing_private_key"`
+	// Accept unsolicited sign-in requests sent to Kinde by the IdP (IdP-initiated SSO). When enabled,
+	// any sign-in request that passes this connection's connection_id also skips the Kinde sign-in
+	// screen and goes straight to the IdP. When omitted, the current value is kept.
+	IsEnableIdpInitiatedSSO OptBool `json:"is_enable_idp_initiated_sso"`
 	// Use custom domain callback URL.
 	IsUseCustomDomain OptBool `json:"is_use_custom_domain"`
-	// Trust this connection for account merging.
+	// Deprecated. Use trust_mode instead. true maps to trust_mode trust, false to none. Ignored when
+	// trust_mode is also sent. On update, a stored mode is kept unless this flag contradicts it (false
+	// clears trust, true sets trust). Echoing false does not clear validate.
+	//
+	// Deprecated: schema marks this property as deprecated.
 	IsTrusted OptBool `json:"is_trusted"`
+	// How email addresses from this connection are trusted for account merging. none never merges on
+	// email alone; validate sends a one-time code to the address before it merges with an existing user,
+	// and before it creates a new user when is_strict_mode is false; trust merges immediately. On a
+	// connection that an organization owns, trust acts as validate, because an admin of that
+	// organization can change its identity provider in the self-serve portal.
+	TrustMode OptReplaceConnectionReqOptions2TrustMode `json:"trust_mode"`
+	// Users automatically join the organization that owns this connection when they sign in through it.
+	// Stored on any enterprise connection, but only takes effect once the connection has an owning
+	// organization. When omitted, the current value is kept.
+	IsAutoJoinOrganizationEnabled OptBool `json:"is_auto_join_organization_enabled"`
+	// Allow passkeys for users of this connection. When true, users are offered passkey setup after
+	// signing in with this connection (required when the passkey policy is mandatory), and a passkey
+	// sign-in is not sent to this connection by home realm for a user who has signed in with this
+	// connection before (for a connection an organization owns, also only for its members); anyone else
+	// signs in through the connection once. A passkey sign-in does not contact the identity provider, so
+	// disabling a user there does not stop it; remove the user's passkeys in Kinde as well. When omitted,
+	//  the current value is kept.
+	IsPasskeyAllowed OptBool `json:"is_passkey_allowed"`
+	// Send the user's email address to the IdP as login_hint, so the IdP can skip account selection when
+	// the user is signed in to more than one account. On a sign-in that starts at Kinde, this is the
+	// email address the application sent as login_hint, and it is not sent when the user signs in with a
+	// different email address. On an IdP-initiated sign-in, it is the email address from the SAML
+	// response. It applies whether or not IdP-initiated SSO is enabled for the connection. When omitted,
+	// the current value is kept.
+	IsEnableLoginHint OptBool `json:"is_enable_login_hint"`
 }
 
 // GetHomeRealmDomains returns the value of HomeRealmDomains.
@@ -23200,6 +29487,11 @@ func (s *ReplaceConnectionReqOptions2) GetSamlSigningPrivateKey() OptString {
 	return s.SamlSigningPrivateKey
 }
 
+// GetIsEnableIdpInitiatedSSO returns the value of IsEnableIdpInitiatedSSO.
+func (s *ReplaceConnectionReqOptions2) GetIsEnableIdpInitiatedSSO() OptBool {
+	return s.IsEnableIdpInitiatedSSO
+}
+
 // GetIsUseCustomDomain returns the value of IsUseCustomDomain.
 func (s *ReplaceConnectionReqOptions2) GetIsUseCustomDomain() OptBool {
 	return s.IsUseCustomDomain
@@ -23208,6 +29500,26 @@ func (s *ReplaceConnectionReqOptions2) GetIsUseCustomDomain() OptBool {
 // GetIsTrusted returns the value of IsTrusted.
 func (s *ReplaceConnectionReqOptions2) GetIsTrusted() OptBool {
 	return s.IsTrusted
+}
+
+// GetTrustMode returns the value of TrustMode.
+func (s *ReplaceConnectionReqOptions2) GetTrustMode() OptReplaceConnectionReqOptions2TrustMode {
+	return s.TrustMode
+}
+
+// GetIsAutoJoinOrganizationEnabled returns the value of IsAutoJoinOrganizationEnabled.
+func (s *ReplaceConnectionReqOptions2) GetIsAutoJoinOrganizationEnabled() OptBool {
+	return s.IsAutoJoinOrganizationEnabled
+}
+
+// GetIsPasskeyAllowed returns the value of IsPasskeyAllowed.
+func (s *ReplaceConnectionReqOptions2) GetIsPasskeyAllowed() OptBool {
+	return s.IsPasskeyAllowed
+}
+
+// GetIsEnableLoginHint returns the value of IsEnableLoginHint.
+func (s *ReplaceConnectionReqOptions2) GetIsEnableLoginHint() OptBool {
+	return s.IsEnableLoginHint
 }
 
 // SetHomeRealmDomains sets the value of HomeRealmDomains.
@@ -23295,6 +29607,11 @@ func (s *ReplaceConnectionReqOptions2) SetSamlSigningPrivateKey(val OptString) {
 	s.SamlSigningPrivateKey = val
 }
 
+// SetIsEnableIdpInitiatedSSO sets the value of IsEnableIdpInitiatedSSO.
+func (s *ReplaceConnectionReqOptions2) SetIsEnableIdpInitiatedSSO(val OptBool) {
+	s.IsEnableIdpInitiatedSSO = val
+}
+
 // SetIsUseCustomDomain sets the value of IsUseCustomDomain.
 func (s *ReplaceConnectionReqOptions2) SetIsUseCustomDomain(val OptBool) {
 	s.IsUseCustomDomain = val
@@ -23303,6 +29620,26 @@ func (s *ReplaceConnectionReqOptions2) SetIsUseCustomDomain(val OptBool) {
 // SetIsTrusted sets the value of IsTrusted.
 func (s *ReplaceConnectionReqOptions2) SetIsTrusted(val OptBool) {
 	s.IsTrusted = val
+}
+
+// SetTrustMode sets the value of TrustMode.
+func (s *ReplaceConnectionReqOptions2) SetTrustMode(val OptReplaceConnectionReqOptions2TrustMode) {
+	s.TrustMode = val
+}
+
+// SetIsAutoJoinOrganizationEnabled sets the value of IsAutoJoinOrganizationEnabled.
+func (s *ReplaceConnectionReqOptions2) SetIsAutoJoinOrganizationEnabled(val OptBool) {
+	s.IsAutoJoinOrganizationEnabled = val
+}
+
+// SetIsPasskeyAllowed sets the value of IsPasskeyAllowed.
+func (s *ReplaceConnectionReqOptions2) SetIsPasskeyAllowed(val OptBool) {
+	s.IsPasskeyAllowed = val
+}
+
+// SetIsEnableLoginHint sets the value of IsEnableLoginHint.
+func (s *ReplaceConnectionReqOptions2) SetIsEnableLoginHint(val OptBool) {
+	s.IsEnableLoginHint = val
 }
 
 // Format for the Name ID used to identify users in SAML responses.
@@ -23496,10 +29833,500 @@ func (s *ReplaceConnectionReqOptions2SignRequestAlgorithm) UnmarshalText(data []
 	}
 }
 
+// How email addresses from this connection are trusted for account merging. none never merges on
+// email alone; validate sends a one-time code to the address before it merges with an existing user,
+// and before it creates a new user when is_strict_mode is false; trust merges immediately. On a
+// connection that an organization owns, trust acts as validate, because an admin of that
+// organization can change its identity provider in the self-serve portal.
+type ReplaceConnectionReqOptions2TrustMode string
+
+const (
+	ReplaceConnectionReqOptions2TrustModeNone     ReplaceConnectionReqOptions2TrustMode = "none"
+	ReplaceConnectionReqOptions2TrustModeValidate ReplaceConnectionReqOptions2TrustMode = "validate"
+	ReplaceConnectionReqOptions2TrustModeTrust    ReplaceConnectionReqOptions2TrustMode = "trust"
+)
+
+// AllValues returns all ReplaceConnectionReqOptions2TrustMode values.
+func (ReplaceConnectionReqOptions2TrustMode) AllValues() []ReplaceConnectionReqOptions2TrustMode {
+	return []ReplaceConnectionReqOptions2TrustMode{
+		ReplaceConnectionReqOptions2TrustModeNone,
+		ReplaceConnectionReqOptions2TrustModeValidate,
+		ReplaceConnectionReqOptions2TrustModeTrust,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReplaceConnectionReqOptions2TrustMode) MarshalText() ([]byte, error) {
+	switch s {
+	case ReplaceConnectionReqOptions2TrustModeNone:
+		return []byte(s), nil
+	case ReplaceConnectionReqOptions2TrustModeValidate:
+		return []byte(s), nil
+	case ReplaceConnectionReqOptions2TrustModeTrust:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReplaceConnectionReqOptions2TrustMode) UnmarshalText(data []byte) error {
+	switch ReplaceConnectionReqOptions2TrustMode(data) {
+	case ReplaceConnectionReqOptions2TrustModeNone:
+		*s = ReplaceConnectionReqOptions2TrustModeNone
+		return nil
+	case ReplaceConnectionReqOptions2TrustModeValidate:
+		*s = ReplaceConnectionReqOptions2TrustModeValidate
+		return nil
+	case ReplaceConnectionReqOptions2TrustModeTrust:
+		*s = ReplaceConnectionReqOptions2TrustModeTrust
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Additional upstream parameters to pass to the identity provider.
 type ReplaceConnectionReqOptions2UpstreamParams map[string]jx.Raw
 
 func (s *ReplaceConnectionReqOptions2UpstreamParams) init() ReplaceConnectionReqOptions2UpstreamParams {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// OpenID Connect connection options (strategy oidc:custom). Kinde reads the endpoints and keys from
+// the issuer's discovery document (/.well-known/openid-configuration) when a user signs in.
+type ReplaceConnectionReqOptions3 struct {
+	// Client ID of the application registered with the identity provider. Required while the connection
+	// is enabled for an application or an organization.
+	ClientID OptString `json:"client_id"`
+	// Client secret of that application. Required while the connection is enabled for an application or
+	// an organization.
+	ClientSecret OptString `json:"client_secret"`
+	// The issuer of the identity provider, exactly as its OpenID configuration and ID tokens give it,
+	// for example https://example.okta.com. A discovery URL ending in /.well-known/openid-configuration
+	// is saved as the issuer it is under. Must be an HTTPS URL with no credentials, query or fragment.
+	// Required while the connection is enabled for an application or an organization.
+	Issuer OptString `json:"issuer"`
+	// Only for an issuer that serves many tenants, such as https://login.microsoftonline.
+	// com/organizations/v2.0 for a Microsoft Entra ID multi-tenant app. The IDs of the tenants whose
+	// users may sign in (the tid claim); users of any other tenant are refused, and sign-in fails until
+	// at least one is listed. Leave empty for the issuer of a single tenant. Up to 100 tenants can be
+	// listed. With more than one tenant listed, prefer trust_mode validate, because Microsoft Entra ID
+	// tokens carry no email_verified, and an admin of any listed tenant sets the email addresses of its
+	// users. When omitted, it is reset to an empty list.
+	AllowedTenantIds []string `json:"allowed_tenant_ids"`
+	// Scopes to request. Empty requests openid, profile and email. openid is always requested. When
+	// omitted, it is reset to empty.
+	Scopes []string `json:"scopes"`
+	// The ID token claim that holds the ID of the user. Defaults to sub. When omitted or empty, it goes
+	// back to the default.
+	UserIDClaim OptString `json:"user_id_claim"`
+	// The ID token claim that holds the email address of the user. When set, only this claim is read. An
+	// array claim (for example emails) gives its first address. The email_verified claim describes the
+	// standard email claim, but sign-in reads it whatever claim is set here, so with trust_mode trust,
+	// set a claim the identity provider verifies. Defaults to email. When omitted or empty, it goes back
+	// to the default.
+	EmailClaim OptString `json:"email_claim"`
+	// The ID token claim that holds the first name of the user. Defaults to given_name. When omitted or
+	// empty, it goes back to the default.
+	FirstNameClaim OptString `json:"first_name_claim"`
+	// The ID token claim that holds the last name of the user. Defaults to family_name. When omitted or
+	// empty, it goes back to the default.
+	LastNameClaim OptString `json:"last_name_claim"`
+	// The ID token claim that holds the groups of the user, read when is_retrieve_provider_user_groups
+	// is true. Defaults to groups. When omitted or empty, it goes back to the default.
+	GroupsClaim OptString `json:"groups_claim"`
+	// List of domains to limit authentication.
+	HomeRealmDomains []string `json:"home_realm_domains"`
+	// Sync user profile data with the identity provider on sign in.
+	IsSyncUserProfileOnLogin OptBool `json:"is_sync_user_profile_on_login"`
+	// Include the user's groups from the claim set in groups_claim.
+	IsRetrieveProviderUserGroups OptBool `json:"is_retrieve_provider_user_groups"`
+	// Users automatically join the organization that owns this connection when they sign in through it.
+	// When omitted, the current value is kept.
+	IsAutoJoinOrganizationEnabled OptBool `json:"is_auto_join_organization_enabled"`
+	// Create a user record in Kinde if the user signing in does not exist.
+	IsCreateMissingUser OptBool `json:"is_create_missing_user"`
+	// Deprecated - Use 'sso_button_display' instead. True maps to "show", false maps to "auto". Ignored
+	// when sso_button_display is also sent.
+	//
+	// Deprecated: schema marks this property as deprecated.
+	IsForceShowSSOButton OptBool `json:"is_force_show_sso_button"`
+	// Controls when the SSO sign-in button is shown for this connection. "auto" shows the button unless
+	// a home realm domain is set, "show" always shows it, "hide" never shows it.
+	SSOButtonDisplay OptReplaceConnectionReqOptions3SSOButtonDisplay `json:"sso_button_display"`
+	// Keep users on this connection only. When false, they can also sign in with their email address
+	// without SSO. Defaults to true.
+	IsStrictMode OptBool `json:"is_strict_mode"`
+	// Additional upstream parameters to pass to the identity provider.
+	UpstreamParams OptReplaceConnectionReqOptions3UpstreamParams `json:"upstream_params"`
+	// Use custom domain callback URL.
+	IsUseCustomDomain OptBool `json:"is_use_custom_domain"`
+	// Deprecated. Use trust_mode instead. true maps to trust_mode trust, false to none. Ignored when
+	// trust_mode is also sent.
+	//
+	// Deprecated: schema marks this property as deprecated.
+	IsTrusted OptBool `json:"is_trusted"`
+	// How email addresses from this connection are trusted for account merging. none never merges on
+	// email alone; validate sends a one-time code to the address before it merges with an existing user,
+	// and before it creates a new user when is_strict_mode is false; trust merges immediately, except
+	// when the ID token has email_verified false, which is then treated as validate. With more than one
+	// tenant in allowed_tenant_ids, prefer validate. trust is accepted, but an admin of any listed
+	// tenant sets the email addresses of its users, and Microsoft Entra ID tokens carry no
+	// email_verified, so trust would merge on whatever address that admin gives a user. On a connection
+	// that an organization owns, trust acts as validate, because an admin of that organization can
+	// change its identity provider in the self-serve portal. When omitted, the current mode is kept.
+	TrustMode OptReplaceConnectionReqOptions3TrustMode `json:"trust_mode"`
+	// Allow passkeys for users of this connection. When omitted, the current value is kept.
+	IsPasskeyAllowed OptBool `json:"is_passkey_allowed"`
+}
+
+// GetClientID returns the value of ClientID.
+func (s *ReplaceConnectionReqOptions3) GetClientID() OptString {
+	return s.ClientID
+}
+
+// GetClientSecret returns the value of ClientSecret.
+func (s *ReplaceConnectionReqOptions3) GetClientSecret() OptString {
+	return s.ClientSecret
+}
+
+// GetIssuer returns the value of Issuer.
+func (s *ReplaceConnectionReqOptions3) GetIssuer() OptString {
+	return s.Issuer
+}
+
+// GetAllowedTenantIds returns the value of AllowedTenantIds.
+func (s *ReplaceConnectionReqOptions3) GetAllowedTenantIds() []string {
+	return s.AllowedTenantIds
+}
+
+// GetScopes returns the value of Scopes.
+func (s *ReplaceConnectionReqOptions3) GetScopes() []string {
+	return s.Scopes
+}
+
+// GetUserIDClaim returns the value of UserIDClaim.
+func (s *ReplaceConnectionReqOptions3) GetUserIDClaim() OptString {
+	return s.UserIDClaim
+}
+
+// GetEmailClaim returns the value of EmailClaim.
+func (s *ReplaceConnectionReqOptions3) GetEmailClaim() OptString {
+	return s.EmailClaim
+}
+
+// GetFirstNameClaim returns the value of FirstNameClaim.
+func (s *ReplaceConnectionReqOptions3) GetFirstNameClaim() OptString {
+	return s.FirstNameClaim
+}
+
+// GetLastNameClaim returns the value of LastNameClaim.
+func (s *ReplaceConnectionReqOptions3) GetLastNameClaim() OptString {
+	return s.LastNameClaim
+}
+
+// GetGroupsClaim returns the value of GroupsClaim.
+func (s *ReplaceConnectionReqOptions3) GetGroupsClaim() OptString {
+	return s.GroupsClaim
+}
+
+// GetHomeRealmDomains returns the value of HomeRealmDomains.
+func (s *ReplaceConnectionReqOptions3) GetHomeRealmDomains() []string {
+	return s.HomeRealmDomains
+}
+
+// GetIsSyncUserProfileOnLogin returns the value of IsSyncUserProfileOnLogin.
+func (s *ReplaceConnectionReqOptions3) GetIsSyncUserProfileOnLogin() OptBool {
+	return s.IsSyncUserProfileOnLogin
+}
+
+// GetIsRetrieveProviderUserGroups returns the value of IsRetrieveProviderUserGroups.
+func (s *ReplaceConnectionReqOptions3) GetIsRetrieveProviderUserGroups() OptBool {
+	return s.IsRetrieveProviderUserGroups
+}
+
+// GetIsAutoJoinOrganizationEnabled returns the value of IsAutoJoinOrganizationEnabled.
+func (s *ReplaceConnectionReqOptions3) GetIsAutoJoinOrganizationEnabled() OptBool {
+	return s.IsAutoJoinOrganizationEnabled
+}
+
+// GetIsCreateMissingUser returns the value of IsCreateMissingUser.
+func (s *ReplaceConnectionReqOptions3) GetIsCreateMissingUser() OptBool {
+	return s.IsCreateMissingUser
+}
+
+// GetIsForceShowSSOButton returns the value of IsForceShowSSOButton.
+func (s *ReplaceConnectionReqOptions3) GetIsForceShowSSOButton() OptBool {
+	return s.IsForceShowSSOButton
+}
+
+// GetSSOButtonDisplay returns the value of SSOButtonDisplay.
+func (s *ReplaceConnectionReqOptions3) GetSSOButtonDisplay() OptReplaceConnectionReqOptions3SSOButtonDisplay {
+	return s.SSOButtonDisplay
+}
+
+// GetIsStrictMode returns the value of IsStrictMode.
+func (s *ReplaceConnectionReqOptions3) GetIsStrictMode() OptBool {
+	return s.IsStrictMode
+}
+
+// GetUpstreamParams returns the value of UpstreamParams.
+func (s *ReplaceConnectionReqOptions3) GetUpstreamParams() OptReplaceConnectionReqOptions3UpstreamParams {
+	return s.UpstreamParams
+}
+
+// GetIsUseCustomDomain returns the value of IsUseCustomDomain.
+func (s *ReplaceConnectionReqOptions3) GetIsUseCustomDomain() OptBool {
+	return s.IsUseCustomDomain
+}
+
+// GetIsTrusted returns the value of IsTrusted.
+func (s *ReplaceConnectionReqOptions3) GetIsTrusted() OptBool {
+	return s.IsTrusted
+}
+
+// GetTrustMode returns the value of TrustMode.
+func (s *ReplaceConnectionReqOptions3) GetTrustMode() OptReplaceConnectionReqOptions3TrustMode {
+	return s.TrustMode
+}
+
+// GetIsPasskeyAllowed returns the value of IsPasskeyAllowed.
+func (s *ReplaceConnectionReqOptions3) GetIsPasskeyAllowed() OptBool {
+	return s.IsPasskeyAllowed
+}
+
+// SetClientID sets the value of ClientID.
+func (s *ReplaceConnectionReqOptions3) SetClientID(val OptString) {
+	s.ClientID = val
+}
+
+// SetClientSecret sets the value of ClientSecret.
+func (s *ReplaceConnectionReqOptions3) SetClientSecret(val OptString) {
+	s.ClientSecret = val
+}
+
+// SetIssuer sets the value of Issuer.
+func (s *ReplaceConnectionReqOptions3) SetIssuer(val OptString) {
+	s.Issuer = val
+}
+
+// SetAllowedTenantIds sets the value of AllowedTenantIds.
+func (s *ReplaceConnectionReqOptions3) SetAllowedTenantIds(val []string) {
+	s.AllowedTenantIds = val
+}
+
+// SetScopes sets the value of Scopes.
+func (s *ReplaceConnectionReqOptions3) SetScopes(val []string) {
+	s.Scopes = val
+}
+
+// SetUserIDClaim sets the value of UserIDClaim.
+func (s *ReplaceConnectionReqOptions3) SetUserIDClaim(val OptString) {
+	s.UserIDClaim = val
+}
+
+// SetEmailClaim sets the value of EmailClaim.
+func (s *ReplaceConnectionReqOptions3) SetEmailClaim(val OptString) {
+	s.EmailClaim = val
+}
+
+// SetFirstNameClaim sets the value of FirstNameClaim.
+func (s *ReplaceConnectionReqOptions3) SetFirstNameClaim(val OptString) {
+	s.FirstNameClaim = val
+}
+
+// SetLastNameClaim sets the value of LastNameClaim.
+func (s *ReplaceConnectionReqOptions3) SetLastNameClaim(val OptString) {
+	s.LastNameClaim = val
+}
+
+// SetGroupsClaim sets the value of GroupsClaim.
+func (s *ReplaceConnectionReqOptions3) SetGroupsClaim(val OptString) {
+	s.GroupsClaim = val
+}
+
+// SetHomeRealmDomains sets the value of HomeRealmDomains.
+func (s *ReplaceConnectionReqOptions3) SetHomeRealmDomains(val []string) {
+	s.HomeRealmDomains = val
+}
+
+// SetIsSyncUserProfileOnLogin sets the value of IsSyncUserProfileOnLogin.
+func (s *ReplaceConnectionReqOptions3) SetIsSyncUserProfileOnLogin(val OptBool) {
+	s.IsSyncUserProfileOnLogin = val
+}
+
+// SetIsRetrieveProviderUserGroups sets the value of IsRetrieveProviderUserGroups.
+func (s *ReplaceConnectionReqOptions3) SetIsRetrieveProviderUserGroups(val OptBool) {
+	s.IsRetrieveProviderUserGroups = val
+}
+
+// SetIsAutoJoinOrganizationEnabled sets the value of IsAutoJoinOrganizationEnabled.
+func (s *ReplaceConnectionReqOptions3) SetIsAutoJoinOrganizationEnabled(val OptBool) {
+	s.IsAutoJoinOrganizationEnabled = val
+}
+
+// SetIsCreateMissingUser sets the value of IsCreateMissingUser.
+func (s *ReplaceConnectionReqOptions3) SetIsCreateMissingUser(val OptBool) {
+	s.IsCreateMissingUser = val
+}
+
+// SetIsForceShowSSOButton sets the value of IsForceShowSSOButton.
+func (s *ReplaceConnectionReqOptions3) SetIsForceShowSSOButton(val OptBool) {
+	s.IsForceShowSSOButton = val
+}
+
+// SetSSOButtonDisplay sets the value of SSOButtonDisplay.
+func (s *ReplaceConnectionReqOptions3) SetSSOButtonDisplay(val OptReplaceConnectionReqOptions3SSOButtonDisplay) {
+	s.SSOButtonDisplay = val
+}
+
+// SetIsStrictMode sets the value of IsStrictMode.
+func (s *ReplaceConnectionReqOptions3) SetIsStrictMode(val OptBool) {
+	s.IsStrictMode = val
+}
+
+// SetUpstreamParams sets the value of UpstreamParams.
+func (s *ReplaceConnectionReqOptions3) SetUpstreamParams(val OptReplaceConnectionReqOptions3UpstreamParams) {
+	s.UpstreamParams = val
+}
+
+// SetIsUseCustomDomain sets the value of IsUseCustomDomain.
+func (s *ReplaceConnectionReqOptions3) SetIsUseCustomDomain(val OptBool) {
+	s.IsUseCustomDomain = val
+}
+
+// SetIsTrusted sets the value of IsTrusted.
+func (s *ReplaceConnectionReqOptions3) SetIsTrusted(val OptBool) {
+	s.IsTrusted = val
+}
+
+// SetTrustMode sets the value of TrustMode.
+func (s *ReplaceConnectionReqOptions3) SetTrustMode(val OptReplaceConnectionReqOptions3TrustMode) {
+	s.TrustMode = val
+}
+
+// SetIsPasskeyAllowed sets the value of IsPasskeyAllowed.
+func (s *ReplaceConnectionReqOptions3) SetIsPasskeyAllowed(val OptBool) {
+	s.IsPasskeyAllowed = val
+}
+
+// Controls when the SSO sign-in button is shown for this connection. "auto" shows the button unless
+// a home realm domain is set, "show" always shows it, "hide" never shows it.
+type ReplaceConnectionReqOptions3SSOButtonDisplay string
+
+const (
+	ReplaceConnectionReqOptions3SSOButtonDisplayAuto ReplaceConnectionReqOptions3SSOButtonDisplay = "auto"
+	ReplaceConnectionReqOptions3SSOButtonDisplayShow ReplaceConnectionReqOptions3SSOButtonDisplay = "show"
+	ReplaceConnectionReqOptions3SSOButtonDisplayHide ReplaceConnectionReqOptions3SSOButtonDisplay = "hide"
+)
+
+// AllValues returns all ReplaceConnectionReqOptions3SSOButtonDisplay values.
+func (ReplaceConnectionReqOptions3SSOButtonDisplay) AllValues() []ReplaceConnectionReqOptions3SSOButtonDisplay {
+	return []ReplaceConnectionReqOptions3SSOButtonDisplay{
+		ReplaceConnectionReqOptions3SSOButtonDisplayAuto,
+		ReplaceConnectionReqOptions3SSOButtonDisplayShow,
+		ReplaceConnectionReqOptions3SSOButtonDisplayHide,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReplaceConnectionReqOptions3SSOButtonDisplay) MarshalText() ([]byte, error) {
+	switch s {
+	case ReplaceConnectionReqOptions3SSOButtonDisplayAuto:
+		return []byte(s), nil
+	case ReplaceConnectionReqOptions3SSOButtonDisplayShow:
+		return []byte(s), nil
+	case ReplaceConnectionReqOptions3SSOButtonDisplayHide:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReplaceConnectionReqOptions3SSOButtonDisplay) UnmarshalText(data []byte) error {
+	switch ReplaceConnectionReqOptions3SSOButtonDisplay(data) {
+	case ReplaceConnectionReqOptions3SSOButtonDisplayAuto:
+		*s = ReplaceConnectionReqOptions3SSOButtonDisplayAuto
+		return nil
+	case ReplaceConnectionReqOptions3SSOButtonDisplayShow:
+		*s = ReplaceConnectionReqOptions3SSOButtonDisplayShow
+		return nil
+	case ReplaceConnectionReqOptions3SSOButtonDisplayHide:
+		*s = ReplaceConnectionReqOptions3SSOButtonDisplayHide
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How email addresses from this connection are trusted for account merging. none never merges on
+// email alone; validate sends a one-time code to the address before it merges with an existing user,
+// and before it creates a new user when is_strict_mode is false; trust merges immediately, except
+// when the ID token has email_verified false, which is then treated as validate. With more than one
+// tenant in allowed_tenant_ids, prefer validate. trust is accepted, but an admin of any listed
+// tenant sets the email addresses of its users, and Microsoft Entra ID tokens carry no
+// email_verified, so trust would merge on whatever address that admin gives a user. On a connection
+// that an organization owns, trust acts as validate, because an admin of that organization can
+// change its identity provider in the self-serve portal. When omitted, the current mode is kept.
+type ReplaceConnectionReqOptions3TrustMode string
+
+const (
+	ReplaceConnectionReqOptions3TrustModeNone     ReplaceConnectionReqOptions3TrustMode = "none"
+	ReplaceConnectionReqOptions3TrustModeValidate ReplaceConnectionReqOptions3TrustMode = "validate"
+	ReplaceConnectionReqOptions3TrustModeTrust    ReplaceConnectionReqOptions3TrustMode = "trust"
+)
+
+// AllValues returns all ReplaceConnectionReqOptions3TrustMode values.
+func (ReplaceConnectionReqOptions3TrustMode) AllValues() []ReplaceConnectionReqOptions3TrustMode {
+	return []ReplaceConnectionReqOptions3TrustMode{
+		ReplaceConnectionReqOptions3TrustModeNone,
+		ReplaceConnectionReqOptions3TrustModeValidate,
+		ReplaceConnectionReqOptions3TrustModeTrust,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReplaceConnectionReqOptions3TrustMode) MarshalText() ([]byte, error) {
+	switch s {
+	case ReplaceConnectionReqOptions3TrustModeNone:
+		return []byte(s), nil
+	case ReplaceConnectionReqOptions3TrustModeValidate:
+		return []byte(s), nil
+	case ReplaceConnectionReqOptions3TrustModeTrust:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReplaceConnectionReqOptions3TrustMode) UnmarshalText(data []byte) error {
+	switch ReplaceConnectionReqOptions3TrustMode(data) {
+	case ReplaceConnectionReqOptions3TrustModeNone:
+		*s = ReplaceConnectionReqOptions3TrustModeNone
+		return nil
+	case ReplaceConnectionReqOptions3TrustModeValidate:
+		*s = ReplaceConnectionReqOptions3TrustModeValidate
+		return nil
+	case ReplaceConnectionReqOptions3TrustModeTrust:
+		*s = ReplaceConnectionReqOptions3TrustModeTrust
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Additional upstream parameters to pass to the identity provider.
+type ReplaceConnectionReqOptions3UpstreamParams map[string]jx.Raw
+
+func (s *ReplaceConnectionReqOptions3UpstreamParams) init() ReplaceConnectionReqOptions3UpstreamParams {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -23699,8 +30526,14 @@ type ReplaceOrganizationMFAReq struct {
 	// The MFA methods to enable.
 	EnabledFactors []ReplaceOrganizationMFAReqEnabledFactorsItem `json:"enabled_factors"`
 	// Determines whether recovery codes are shown to users during MFA setup for this specific
-	// organization. This overrides the environment-level setting.
+	// organization. This overrides the environment-level setting. Omit the field to keep the current
+	// setting. An organization that has never set it uses the environment-level setting.
 	IsRecoveryCodesEnabled OptBool `json:"is_recovery_codes_enabled"`
+	// IDs of the enterprise connections whose users are not required to use MFA for this organization.
+	// The list replaces the saved exemptions, so include every connection to keep exempt. Send an empty
+	// array to remove all exemptions. Omit the field, or send null, to leave the saved exemptions
+	// unchanged. Requires the advanced organizations plan entitlement.
+	ExemptEnterpriseConnections []string `json:"exempt_enterprise_connections"`
 }
 
 // GetEnabledFactors returns the value of EnabledFactors.
@@ -23713,6 +30546,11 @@ func (s *ReplaceOrganizationMFAReq) GetIsRecoveryCodesEnabled() OptBool {
 	return s.IsRecoveryCodesEnabled
 }
 
+// GetExemptEnterpriseConnections returns the value of ExemptEnterpriseConnections.
+func (s *ReplaceOrganizationMFAReq) GetExemptEnterpriseConnections() []string {
+	return s.ExemptEnterpriseConnections
+}
+
 // SetEnabledFactors sets the value of EnabledFactors.
 func (s *ReplaceOrganizationMFAReq) SetEnabledFactors(val []ReplaceOrganizationMFAReqEnabledFactorsItem) {
 	s.EnabledFactors = val
@@ -23721,6 +30559,11 @@ func (s *ReplaceOrganizationMFAReq) SetEnabledFactors(val []ReplaceOrganizationM
 // SetIsRecoveryCodesEnabled sets the value of IsRecoveryCodesEnabled.
 func (s *ReplaceOrganizationMFAReq) SetIsRecoveryCodesEnabled(val OptBool) {
 	s.IsRecoveryCodesEnabled = val
+}
+
+// SetExemptEnterpriseConnections sets the value of ExemptEnterpriseConnections.
+func (s *ReplaceOrganizationMFAReq) SetExemptEnterpriseConnections(val []string) {
+	s.ExemptEnterpriseConnections = val
 }
 
 type ReplaceOrganizationMFAReqEnabledFactorsItem string
@@ -23847,6 +30690,18 @@ func (*ResetUsersMFAForbidden) resetUsersMFARes() {}
 type ResetUsersMFATooManyRequests ErrorResponse
 
 func (*ResetUsersMFATooManyRequests) resetUsersMFARes() {}
+
+type RevertBillingAgreementCancellationBadRequest ErrorResponse
+
+func (*RevertBillingAgreementCancellationBadRequest) revertBillingAgreementCancellationRes() {}
+
+type RevertBillingAgreementCancellationForbidden ErrorResponse
+
+func (*RevertBillingAgreementCancellationForbidden) revertBillingAgreementCancellationRes() {}
+
+type RevertBillingAgreementCancellationTooManyRequests ErrorResponse
+
+func (*RevertBillingAgreementCancellationTooManyRequests) revertBillingAgreementCancellationRes() {}
 
 type RevokeConnectedAppTokenBadRequest ErrorResponse
 
@@ -24157,6 +31012,63 @@ type RotateApiKeyTooManyRequests ErrorResponse
 
 func (*RotateApiKeyTooManyRequests) rotateApiKeyRes() {}
 
+type RotateDirectorySecretBadRequest ErrorResponse
+
+func (*RotateDirectorySecretBadRequest) rotateDirectorySecretRes() {}
+
+type RotateDirectorySecretForbidden ErrorResponse
+
+func (*RotateDirectorySecretForbidden) rotateDirectorySecretRes() {}
+
+type RotateDirectorySecretNotFound ErrorResponse
+
+func (*RotateDirectorySecretNotFound) rotateDirectorySecretRes() {}
+
+// Ref: #/components/schemas/rotate_directory_secret_response
+type RotateDirectorySecretResponse struct {
+	// Response code.
+	Code OptString `json:"code"`
+	// Response message.
+	Message   OptString                   `json:"message"`
+	Directory OptDirectoryWithSecretToken `json:"directory"`
+}
+
+// GetCode returns the value of Code.
+func (s *RotateDirectorySecretResponse) GetCode() OptString {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *RotateDirectorySecretResponse) GetMessage() OptString {
+	return s.Message
+}
+
+// GetDirectory returns the value of Directory.
+func (s *RotateDirectorySecretResponse) GetDirectory() OptDirectoryWithSecretToken {
+	return s.Directory
+}
+
+// SetCode sets the value of Code.
+func (s *RotateDirectorySecretResponse) SetCode(val OptString) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *RotateDirectorySecretResponse) SetMessage(val OptString) {
+	s.Message = val
+}
+
+// SetDirectory sets the value of Directory.
+func (s *RotateDirectorySecretResponse) SetDirectory(val OptDirectoryWithSecretToken) {
+	s.Directory = val
+}
+
+func (*RotateDirectorySecretResponse) rotateDirectorySecretRes() {}
+
+type RotateDirectorySecretTooManyRequests ErrorResponse
+
+func (*RotateDirectorySecretTooManyRequests) rotateDirectorySecretRes() {}
+
 // Ref: #/components/schemas/scopes
 type Scopes struct {
 	// Scope ID.
@@ -24288,7 +31200,7 @@ type SearchUsersResponseResultsItem struct {
 	Picture OptNilString `json:"picture"`
 	// Total number of user sign ins.
 	TotalSignIns OptNilInt `json:"total_sign_ins"`
-	// Number of consecutive failed user sign ins.
+	// Total number of failed user sign-in attempts.
 	FailedSignIns OptNilInt `json:"failed_sign_ins"`
 	// Last sign in date in ISO 8601 format.
 	LastSignedIn OptNilString `json:"last_signed_in"`
@@ -24579,6 +31491,14 @@ type SetUserPasswordReq struct {
 	MemCost OptInt `json:"mem_cost"`
 	// The user will be prompted to set a new password after entering this one.
 	IsTemporaryPassword OptBool `json:"is_temporary_password"`
+	// Sign the user out everywhere when this replaces a password the user already had. Ends the user's
+	// sessions and revokes their refresh tokens and access tokens, as `DELETE
+	// /api/v1/users/{user_id}/sessions` does. Use it when you change the password because the account
+	// may be compromised.
+	// Leave it unset when the user changes their own password in your application: they stay signed in.
+	// A first password never signs the user out, and neither does the same hash sent again before the
+	// user has signed in with it.
+	IsRevokeSessions OptBool `json:"is_revoke_sessions"`
 }
 
 // GetHashedPassword returns the value of HashedPassword.
@@ -24636,6 +31556,11 @@ func (s *SetUserPasswordReq) GetIsTemporaryPassword() OptBool {
 	return s.IsTemporaryPassword
 }
 
+// GetIsRevokeSessions returns the value of IsRevokeSessions.
+func (s *SetUserPasswordReq) GetIsRevokeSessions() OptBool {
+	return s.IsRevokeSessions
+}
+
 // SetHashedPassword sets the value of HashedPassword.
 func (s *SetUserPasswordReq) SetHashedPassword(val string) {
 	s.HashedPassword = val
@@ -24689,6 +31614,11 @@ func (s *SetUserPasswordReq) SetMemCost(val OptInt) {
 // SetIsTemporaryPassword sets the value of IsTemporaryPassword.
 func (s *SetUserPasswordReq) SetIsTemporaryPassword(val OptBool) {
 	s.IsTemporaryPassword = val
+}
+
+// SetIsRevokeSessions sets the value of IsRevokeSessions.
+func (s *SetUserPasswordReq) SetIsRevokeSessions(val OptBool) {
+	s.IsRevokeSessions = val
 }
 
 // The hashing method or algorithm used to encrypt the user’s password. Default is bcrypt.
@@ -24962,10 +31892,12 @@ func (*SuccessResponse) addOrganizationLogoRes()                    {}
 func (*SuccessResponse) addRedirectCallbackURLsRes()                {}
 func (*SuccessResponse) createBillingAgreementRes()                 {}
 func (*SuccessResponse) createFeatureFlagRes()                      {}
+func (*SuccessResponse) createOrganizationPermissionRes()           {}
 func (*SuccessResponse) createOrganizationUserPermissionRes()       {}
 func (*SuccessResponse) createOrganizationUserRoleRes()             {}
 func (*SuccessResponse) createPermissionRes()                       {}
 func (*SuccessResponse) deleteApiKeyRes()                           {}
+func (*SuccessResponse) deleteApplicationNativeAppRes()             {}
 func (*SuccessResponse) deleteApplicationRes()                      {}
 func (*SuccessResponse) deleteCallbackURLsRes()                     {}
 func (*SuccessResponse) deleteConnectionRes()                       {}
@@ -24980,7 +31912,9 @@ func (*SuccessResponse) deleteOrganizationFeatureFlagOverridesRes() {}
 func (*SuccessResponse) deleteOrganizationHandleRes()               {}
 func (*SuccessResponse) deleteOrganizationInviteRes()               {}
 func (*SuccessResponse) deleteOrganizationLogoRes()                 {}
+func (*SuccessResponse) deleteOrganizationPermissionRes()           {}
 func (*SuccessResponse) deleteOrganizationRes()                     {}
+func (*SuccessResponse) deleteOrganizationRoleRes()                 {}
 func (*SuccessResponse) deleteOrganizationUserPermissionRes()       {}
 func (*SuccessResponse) deleteOrganizationUserRoleRes()             {}
 func (*SuccessResponse) deletePermissionRes()                       {}
@@ -25003,8 +31937,10 @@ func (*SuccessResponse) resetOrgUserMFAAllRes()                     {}
 func (*SuccessResponse) resetOrgUserMFARes()                        {}
 func (*SuccessResponse) resetUsersMFAAllRes()                       {}
 func (*SuccessResponse) resetUsersMFARes()                          {}
+func (*SuccessResponse) revertBillingAgreementCancellationRes()     {}
 func (*SuccessResponse) revokeConnectedAppTokenRes()                {}
 func (*SuccessResponse) setUserPasswordRes()                        {}
+func (*SuccessResponse) updateApplicationNativeSignInRes()          {}
 func (*SuccessResponse) updateApplicationTokensRes()                {}
 func (*SuccessResponse) updateApplicationsPropertyRes()             {}
 func (*SuccessResponse) updateBusinessRes()                         {}
@@ -25014,9 +31950,11 @@ func (*SuccessResponse) updateEnvironementFeatureFlagOverrideRes()  {}
 func (*SuccessResponse) updateFeatureFlagRes()                      {}
 func (*SuccessResponse) updateIdentityRes()                         {}
 func (*SuccessResponse) updateOrganizationFeatureFlagOverrideRes()  {}
+func (*SuccessResponse) updateOrganizationPermissionRes()           {}
 func (*SuccessResponse) updateOrganizationPropertiesRes()           {}
 func (*SuccessResponse) updateOrganizationPropertyRes()             {}
 func (*SuccessResponse) updateOrganizationRes()                     {}
+func (*SuccessResponse) updateOrganizationRoleRes()                 {}
 func (*SuccessResponse) updateOrganizationSessionsRes()             {}
 func (*SuccessResponse) updatePermissionsRes()                      {}
 func (*SuccessResponse) updatePropertyRes()                         {}
@@ -25170,6 +32108,233 @@ func (*UpdateApplicationBadRequest) updateApplicationRes() {}
 type UpdateApplicationForbidden ErrorResponse
 
 func (*UpdateApplicationForbidden) updateApplicationRes() {}
+
+type UpdateApplicationNativeAppBadRequest ErrorResponse
+
+func (*UpdateApplicationNativeAppBadRequest) updateApplicationNativeAppRes() {}
+
+type UpdateApplicationNativeAppForbidden ErrorResponse
+
+func (*UpdateApplicationNativeAppForbidden) updateApplicationNativeAppRes() {}
+
+type UpdateApplicationNativeAppOK struct {
+	Code      OptString               `json:"code"`
+	Message   OptString               `json:"message"`
+	NativeApp OptApplicationNativeApp `json:"native_app"`
+}
+
+// GetCode returns the value of Code.
+func (s *UpdateApplicationNativeAppOK) GetCode() OptString {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *UpdateApplicationNativeAppOK) GetMessage() OptString {
+	return s.Message
+}
+
+// GetNativeApp returns the value of NativeApp.
+func (s *UpdateApplicationNativeAppOK) GetNativeApp() OptApplicationNativeApp {
+	return s.NativeApp
+}
+
+// SetCode sets the value of Code.
+func (s *UpdateApplicationNativeAppOK) SetCode(val OptString) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *UpdateApplicationNativeAppOK) SetMessage(val OptString) {
+	s.Message = val
+}
+
+// SetNativeApp sets the value of NativeApp.
+func (s *UpdateApplicationNativeAppOK) SetNativeApp(val OptApplicationNativeApp) {
+	s.NativeApp = val
+}
+
+func (*UpdateApplicationNativeAppOK) updateApplicationNativeAppRes() {}
+
+type UpdateApplicationNativeAppReq struct {
+	// Whether native sign-in and native passkey registration require this app to attest (App Attest on
+	// iOS, Key Attestation on Android). This is enforced for the whole application. While any of its
+	// native apps is `required`, every native sign-in and passkey registration on it must attest,
+	// including from apps set to `off`, because a request that does not attest cannot prove which app
+	// sent it. Turn it on only once every native app on the application attests, or their users cannot
+	// sign in natively.
+	AttestationRequirement OptUpdateApplicationNativeAppReqAttestationRequirement `json:"attestation_requirement"`
+	// IOS only. Accept App Attest keys from development-signed builds, for testing on your own devices.
+	AllowAppAttestDevelopment OptBool `json:"allow_app_attest_development"`
+}
+
+// GetAttestationRequirement returns the value of AttestationRequirement.
+func (s *UpdateApplicationNativeAppReq) GetAttestationRequirement() OptUpdateApplicationNativeAppReqAttestationRequirement {
+	return s.AttestationRequirement
+}
+
+// GetAllowAppAttestDevelopment returns the value of AllowAppAttestDevelopment.
+func (s *UpdateApplicationNativeAppReq) GetAllowAppAttestDevelopment() OptBool {
+	return s.AllowAppAttestDevelopment
+}
+
+// SetAttestationRequirement sets the value of AttestationRequirement.
+func (s *UpdateApplicationNativeAppReq) SetAttestationRequirement(val OptUpdateApplicationNativeAppReqAttestationRequirement) {
+	s.AttestationRequirement = val
+}
+
+// SetAllowAppAttestDevelopment sets the value of AllowAppAttestDevelopment.
+func (s *UpdateApplicationNativeAppReq) SetAllowAppAttestDevelopment(val OptBool) {
+	s.AllowAppAttestDevelopment = val
+}
+
+// Whether native sign-in and native passkey registration require this app to attest (App Attest on
+// iOS, Key Attestation on Android). This is enforced for the whole application. While any of its
+// native apps is `required`, every native sign-in and passkey registration on it must attest,
+// including from apps set to `off`, because a request that does not attest cannot prove which app
+// sent it. Turn it on only once every native app on the application attests, or their users cannot
+// sign in natively.
+type UpdateApplicationNativeAppReqAttestationRequirement string
+
+const (
+	UpdateApplicationNativeAppReqAttestationRequirementOff      UpdateApplicationNativeAppReqAttestationRequirement = "off"
+	UpdateApplicationNativeAppReqAttestationRequirementRequired UpdateApplicationNativeAppReqAttestationRequirement = "required"
+)
+
+// AllValues returns all UpdateApplicationNativeAppReqAttestationRequirement values.
+func (UpdateApplicationNativeAppReqAttestationRequirement) AllValues() []UpdateApplicationNativeAppReqAttestationRequirement {
+	return []UpdateApplicationNativeAppReqAttestationRequirement{
+		UpdateApplicationNativeAppReqAttestationRequirementOff,
+		UpdateApplicationNativeAppReqAttestationRequirementRequired,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s UpdateApplicationNativeAppReqAttestationRequirement) MarshalText() ([]byte, error) {
+	switch s {
+	case UpdateApplicationNativeAppReqAttestationRequirementOff:
+		return []byte(s), nil
+	case UpdateApplicationNativeAppReqAttestationRequirementRequired:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *UpdateApplicationNativeAppReqAttestationRequirement) UnmarshalText(data []byte) error {
+	switch UpdateApplicationNativeAppReqAttestationRequirement(data) {
+	case UpdateApplicationNativeAppReqAttestationRequirementOff:
+		*s = UpdateApplicationNativeAppReqAttestationRequirementOff
+		return nil
+	case UpdateApplicationNativeAppReqAttestationRequirementRequired:
+		*s = UpdateApplicationNativeAppReqAttestationRequirementRequired
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type UpdateApplicationNativeAppTooManyRequests ErrorResponse
+
+func (*UpdateApplicationNativeAppTooManyRequests) updateApplicationNativeAppRes() {}
+
+type UpdateApplicationNativeSignInBadRequest ErrorResponse
+
+func (*UpdateApplicationNativeSignInBadRequest) updateApplicationNativeSignInRes() {}
+
+type UpdateApplicationNativeSignInForbidden ErrorResponse
+
+func (*UpdateApplicationNativeSignInForbidden) updateApplicationNativeSignInRes() {}
+
+type UpdateApplicationNativeSignInReq struct {
+	IsEnabled OptBool `json:"is_enabled"`
+	// Which passkeys native sign-in accepts. `device_bound` refuses synced passkeys (Google Password
+	// Manager, iCloud Keychain). Browser sign-in is unaffected.
+	PasskeyRequirement OptUpdateApplicationNativeSignInReqPasskeyRequirement `json:"passkey_requirement"`
+	// Skip MFA for native sign-ins with a passkey the user unlocked with biometrics or a PIN, including
+	// MFA an organization requires. Presence-only passkeys still go through MFA, a pre-MFA workflow can
+	// still require it, and browser sign-in is unaffected. Sending it, whatever the value, also requires
+	// the `update:mfa` and `update:organization_mfa` scopes; without them the request is refused with
+	// `SCOPE_MISSING`.
+	IsPasskeyMfaExempt OptBool `json:"is_passkey_mfa_exempt"`
+}
+
+// GetIsEnabled returns the value of IsEnabled.
+func (s *UpdateApplicationNativeSignInReq) GetIsEnabled() OptBool {
+	return s.IsEnabled
+}
+
+// GetPasskeyRequirement returns the value of PasskeyRequirement.
+func (s *UpdateApplicationNativeSignInReq) GetPasskeyRequirement() OptUpdateApplicationNativeSignInReqPasskeyRequirement {
+	return s.PasskeyRequirement
+}
+
+// GetIsPasskeyMfaExempt returns the value of IsPasskeyMfaExempt.
+func (s *UpdateApplicationNativeSignInReq) GetIsPasskeyMfaExempt() OptBool {
+	return s.IsPasskeyMfaExempt
+}
+
+// SetIsEnabled sets the value of IsEnabled.
+func (s *UpdateApplicationNativeSignInReq) SetIsEnabled(val OptBool) {
+	s.IsEnabled = val
+}
+
+// SetPasskeyRequirement sets the value of PasskeyRequirement.
+func (s *UpdateApplicationNativeSignInReq) SetPasskeyRequirement(val OptUpdateApplicationNativeSignInReqPasskeyRequirement) {
+	s.PasskeyRequirement = val
+}
+
+// SetIsPasskeyMfaExempt sets the value of IsPasskeyMfaExempt.
+func (s *UpdateApplicationNativeSignInReq) SetIsPasskeyMfaExempt(val OptBool) {
+	s.IsPasskeyMfaExempt = val
+}
+
+// Which passkeys native sign-in accepts. `device_bound` refuses synced passkeys (Google Password
+// Manager, iCloud Keychain). Browser sign-in is unaffected.
+type UpdateApplicationNativeSignInReqPasskeyRequirement string
+
+const (
+	UpdateApplicationNativeSignInReqPasskeyRequirementAny         UpdateApplicationNativeSignInReqPasskeyRequirement = "any"
+	UpdateApplicationNativeSignInReqPasskeyRequirementDeviceBound UpdateApplicationNativeSignInReqPasskeyRequirement = "device_bound"
+)
+
+// AllValues returns all UpdateApplicationNativeSignInReqPasskeyRequirement values.
+func (UpdateApplicationNativeSignInReqPasskeyRequirement) AllValues() []UpdateApplicationNativeSignInReqPasskeyRequirement {
+	return []UpdateApplicationNativeSignInReqPasskeyRequirement{
+		UpdateApplicationNativeSignInReqPasskeyRequirementAny,
+		UpdateApplicationNativeSignInReqPasskeyRequirementDeviceBound,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s UpdateApplicationNativeSignInReqPasskeyRequirement) MarshalText() ([]byte, error) {
+	switch s {
+	case UpdateApplicationNativeSignInReqPasskeyRequirementAny:
+		return []byte(s), nil
+	case UpdateApplicationNativeSignInReqPasskeyRequirementDeviceBound:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *UpdateApplicationNativeSignInReqPasskeyRequirement) UnmarshalText(data []byte) error {
+	switch UpdateApplicationNativeSignInReqPasskeyRequirement(data) {
+	case UpdateApplicationNativeSignInReqPasskeyRequirementAny:
+		*s = UpdateApplicationNativeSignInReqPasskeyRequirementAny
+		return nil
+	case UpdateApplicationNativeSignInReqPasskeyRequirementDeviceBound:
+		*s = UpdateApplicationNativeSignInReqPasskeyRequirementDeviceBound
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type UpdateApplicationNativeSignInTooManyRequests ErrorResponse
+
+func (*UpdateApplicationNativeSignInTooManyRequests) updateApplicationNativeSignInRes() {}
 
 // UpdateApplicationOK is response for UpdateApplication operation.
 type UpdateApplicationOK struct{}
@@ -25436,7 +32601,8 @@ type UpdateApplicationsPropertyForbidden ErrorResponse
 func (*UpdateApplicationsPropertyForbidden) updateApplicationsPropertyRes() {}
 
 type UpdateApplicationsPropertyReq struct {
-	// The new value for the property.
+	// The new value for the property. Send an empty string to unset the property, so it reads back as
+	// not set.
 	Value UpdateApplicationsPropertyReqValue `json:"value"`
 }
 
@@ -25450,7 +32616,8 @@ func (s *UpdateApplicationsPropertyReq) SetValue(val UpdateApplicationsPropertyR
 	s.Value = val
 }
 
-// The new value for the property.
+// The new value for the property. Send an empty string to unset the property, so it reads back as
+// not set.
 // UpdateApplicationsPropertyReqValue represents sum type.
 type UpdateApplicationsPropertyReqValue struct {
 	Type   UpdateApplicationsPropertyReqValueType // switch on this field
@@ -25697,8 +32864,13 @@ type UpdateConnectionReq struct {
 	// The public facing name of the connection.
 	DisplayName OptString `json:"display_name"`
 	// Client IDs of applications in which this connection is to be enabled.
-	EnabledApplications []string                      `json:"enabled_applications"`
-	Options             OptUpdateConnectionReqOptions `json:"options"`
+	EnabledApplications []string `json:"enabled_applications"`
+	// Enterprise connections only - the code for the organization that manages this connection. Omit to
+	// leave ownership unchanged, or send an empty string to clear it.
+	OrganizationCode OptNilString `json:"organization_code"`
+	// Connection options for the strategy. For SAML, Microsoft Entra ID (OAuth 2.0) and OpenID Connect
+	// strategies, an option not listed for the strategy is rejected with INVALID_OPTIONS.
+	Options OptUpdateConnectionReqOptions `json:"options"`
 }
 
 // GetName returns the value of Name.
@@ -25714,6 +32886,11 @@ func (s *UpdateConnectionReq) GetDisplayName() OptString {
 // GetEnabledApplications returns the value of EnabledApplications.
 func (s *UpdateConnectionReq) GetEnabledApplications() []string {
 	return s.EnabledApplications
+}
+
+// GetOrganizationCode returns the value of OrganizationCode.
+func (s *UpdateConnectionReq) GetOrganizationCode() OptNilString {
+	return s.OrganizationCode
 }
 
 // GetOptions returns the value of Options.
@@ -25736,17 +32913,25 @@ func (s *UpdateConnectionReq) SetEnabledApplications(val []string) {
 	s.EnabledApplications = val
 }
 
+// SetOrganizationCode sets the value of OrganizationCode.
+func (s *UpdateConnectionReq) SetOrganizationCode(val OptNilString) {
+	s.OrganizationCode = val
+}
+
 // SetOptions sets the value of Options.
 func (s *UpdateConnectionReq) SetOptions(val OptUpdateConnectionReqOptions) {
 	s.Options = val
 }
 
+// Connection options for the strategy. For SAML, Microsoft Entra ID (OAuth 2.0) and OpenID Connect
+// strategies, an option not listed for the strategy is rejected with INVALID_OPTIONS.
 // UpdateConnectionReqOptions represents sum type.
 type UpdateConnectionReqOptions struct {
 	Type                        UpdateConnectionReqOptionsType // switch on this field
 	UpdateConnectionReqOptions0 UpdateConnectionReqOptions0
 	UpdateConnectionReqOptions1 UpdateConnectionReqOptions1
 	UpdateConnectionReqOptions2 UpdateConnectionReqOptions2
+	UpdateConnectionReqOptions3 UpdateConnectionReqOptions3
 }
 
 // UpdateConnectionReqOptionsType is oneOf type of UpdateConnectionReqOptions.
@@ -25757,6 +32942,7 @@ const (
 	UpdateConnectionReqOptions0UpdateConnectionReqOptions UpdateConnectionReqOptionsType = "UpdateConnectionReqOptions0"
 	UpdateConnectionReqOptions1UpdateConnectionReqOptions UpdateConnectionReqOptionsType = "UpdateConnectionReqOptions1"
 	UpdateConnectionReqOptions2UpdateConnectionReqOptions UpdateConnectionReqOptionsType = "UpdateConnectionReqOptions2"
+	UpdateConnectionReqOptions3UpdateConnectionReqOptions UpdateConnectionReqOptionsType = "UpdateConnectionReqOptions3"
 )
 
 // IsUpdateConnectionReqOptions0 reports whether UpdateConnectionReqOptions is UpdateConnectionReqOptions0.
@@ -25772,6 +32958,11 @@ func (s UpdateConnectionReqOptions) IsUpdateConnectionReqOptions1() bool {
 // IsUpdateConnectionReqOptions2 reports whether UpdateConnectionReqOptions is UpdateConnectionReqOptions2.
 func (s UpdateConnectionReqOptions) IsUpdateConnectionReqOptions2() bool {
 	return s.Type == UpdateConnectionReqOptions2UpdateConnectionReqOptions
+}
+
+// IsUpdateConnectionReqOptions3 reports whether UpdateConnectionReqOptions is UpdateConnectionReqOptions3.
+func (s UpdateConnectionReqOptions) IsUpdateConnectionReqOptions3() bool {
+	return s.Type == UpdateConnectionReqOptions3UpdateConnectionReqOptions
 }
 
 // SetUpdateConnectionReqOptions0 sets UpdateConnectionReqOptions to UpdateConnectionReqOptions0.
@@ -25837,6 +33028,27 @@ func NewUpdateConnectionReqOptions2UpdateConnectionReqOptions(v UpdateConnection
 	return s
 }
 
+// SetUpdateConnectionReqOptions3 sets UpdateConnectionReqOptions to UpdateConnectionReqOptions3.
+func (s *UpdateConnectionReqOptions) SetUpdateConnectionReqOptions3(v UpdateConnectionReqOptions3) {
+	s.Type = UpdateConnectionReqOptions3UpdateConnectionReqOptions
+	s.UpdateConnectionReqOptions3 = v
+}
+
+// GetUpdateConnectionReqOptions3 returns UpdateConnectionReqOptions3 and true boolean if UpdateConnectionReqOptions is UpdateConnectionReqOptions3.
+func (s UpdateConnectionReqOptions) GetUpdateConnectionReqOptions3() (v UpdateConnectionReqOptions3, ok bool) {
+	if !s.IsUpdateConnectionReqOptions3() {
+		return v, false
+	}
+	return s.UpdateConnectionReqOptions3, true
+}
+
+// NewUpdateConnectionReqOptions3UpdateConnectionReqOptions returns new UpdateConnectionReqOptions from UpdateConnectionReqOptions3.
+func NewUpdateConnectionReqOptions3UpdateConnectionReqOptions(v UpdateConnectionReqOptions3) UpdateConnectionReqOptions {
+	var s UpdateConnectionReqOptions
+	s.SetUpdateConnectionReqOptions3(v)
+	return s
+}
+
 // Social connection options (e.g., Google SSO).
 type UpdateConnectionReqOptions0 struct {
 	// OAuth client ID.
@@ -25845,8 +33057,21 @@ type UpdateConnectionReqOptions0 struct {
 	ClientSecret OptString `json:"client_secret"`
 	// Use custom domain callback URL.
 	IsUseCustomDomain OptBool `json:"is_use_custom_domain"`
-	// Trust this connection for account merging.
+	// Deprecated. Use trust_mode instead. true maps to trust_mode trust, false to none. Ignored when
+	// trust_mode is also sent. On update, a stored mode is kept unless this flag contradicts it (false
+	// clears trust, true sets trust). Echoing false does not clear validate.
+	//
+	// Deprecated: schema marks this property as deprecated.
 	IsTrusted OptBool `json:"is_trusted"`
+	// How email addresses from this connection are trusted for account merging. none never merges on
+	// email alone; validate sends a one-time code to the address on the first sign-in through the
+	// connection, and creates or merges the user only once it is verified; trust merges immediately.
+	TrustMode OptUpdateConnectionReqOptions0TrustMode `json:"trust_mode"`
+	// Allow passkeys for users of this connection. When true, users are offered passkey setup after
+	// signing in with this connection (required when the passkey policy is mandatory). Home realm never
+	// sends users to a social connection, so a passkey sign-in has nothing to skip here. When omitted,
+	// the current value is kept.
+	IsPasskeyAllowed OptBool `json:"is_passkey_allowed"`
 }
 
 // GetClientID returns the value of ClientID.
@@ -25869,6 +33094,16 @@ func (s *UpdateConnectionReqOptions0) GetIsTrusted() OptBool {
 	return s.IsTrusted
 }
 
+// GetTrustMode returns the value of TrustMode.
+func (s *UpdateConnectionReqOptions0) GetTrustMode() OptUpdateConnectionReqOptions0TrustMode {
+	return s.TrustMode
+}
+
+// GetIsPasskeyAllowed returns the value of IsPasskeyAllowed.
+func (s *UpdateConnectionReqOptions0) GetIsPasskeyAllowed() OptBool {
+	return s.IsPasskeyAllowed
+}
+
 // SetClientID sets the value of ClientID.
 func (s *UpdateConnectionReqOptions0) SetClientID(val OptString) {
 	s.ClientID = val
@@ -25887,6 +33122,67 @@ func (s *UpdateConnectionReqOptions0) SetIsUseCustomDomain(val OptBool) {
 // SetIsTrusted sets the value of IsTrusted.
 func (s *UpdateConnectionReqOptions0) SetIsTrusted(val OptBool) {
 	s.IsTrusted = val
+}
+
+// SetTrustMode sets the value of TrustMode.
+func (s *UpdateConnectionReqOptions0) SetTrustMode(val OptUpdateConnectionReqOptions0TrustMode) {
+	s.TrustMode = val
+}
+
+// SetIsPasskeyAllowed sets the value of IsPasskeyAllowed.
+func (s *UpdateConnectionReqOptions0) SetIsPasskeyAllowed(val OptBool) {
+	s.IsPasskeyAllowed = val
+}
+
+// How email addresses from this connection are trusted for account merging. none never merges on
+// email alone; validate sends a one-time code to the address on the first sign-in through the
+// connection, and creates or merges the user only once it is verified; trust merges immediately.
+type UpdateConnectionReqOptions0TrustMode string
+
+const (
+	UpdateConnectionReqOptions0TrustModeNone     UpdateConnectionReqOptions0TrustMode = "none"
+	UpdateConnectionReqOptions0TrustModeValidate UpdateConnectionReqOptions0TrustMode = "validate"
+	UpdateConnectionReqOptions0TrustModeTrust    UpdateConnectionReqOptions0TrustMode = "trust"
+)
+
+// AllValues returns all UpdateConnectionReqOptions0TrustMode values.
+func (UpdateConnectionReqOptions0TrustMode) AllValues() []UpdateConnectionReqOptions0TrustMode {
+	return []UpdateConnectionReqOptions0TrustMode{
+		UpdateConnectionReqOptions0TrustModeNone,
+		UpdateConnectionReqOptions0TrustModeValidate,
+		UpdateConnectionReqOptions0TrustModeTrust,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s UpdateConnectionReqOptions0TrustMode) MarshalText() ([]byte, error) {
+	switch s {
+	case UpdateConnectionReqOptions0TrustModeNone:
+		return []byte(s), nil
+	case UpdateConnectionReqOptions0TrustModeValidate:
+		return []byte(s), nil
+	case UpdateConnectionReqOptions0TrustModeTrust:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *UpdateConnectionReqOptions0TrustMode) UnmarshalText(data []byte) error {
+	switch UpdateConnectionReqOptions0TrustMode(data) {
+	case UpdateConnectionReqOptions0TrustModeNone:
+		*s = UpdateConnectionReqOptions0TrustModeNone
+		return nil
+	case UpdateConnectionReqOptions0TrustModeValidate:
+		*s = UpdateConnectionReqOptions0TrustModeValidate
+		return nil
+	case UpdateConnectionReqOptions0TrustModeTrust:
+		*s = UpdateConnectionReqOptions0TrustModeTrust
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Azure AD connection options.
@@ -25922,8 +33218,30 @@ type UpdateConnectionReqOptions1 struct {
 	UpstreamParams OptUpdateConnectionReqOptions1UpstreamParams `json:"upstream_params"`
 	// Use custom domain callback URL.
 	IsUseCustomDomain OptBool `json:"is_use_custom_domain"`
-	// Trust this connection for account merging.
+	// Users automatically join the organization that owns this connection when they sign in through it.
+	// Stored on any enterprise connection, but only takes effect once the connection has an owning
+	// organization.
+	IsAutoJoinOrganizationEnabled OptBool `json:"is_auto_join_organization_enabled"`
+	// Deprecated. Use trust_mode instead. true maps to trust_mode trust, false to none. Ignored when
+	// trust_mode is also sent. On update, a stored mode is kept unless this flag contradicts it (false
+	// clears trust, true sets trust). Echoing false does not clear validate.
+	//
+	// Deprecated: schema marks this property as deprecated.
 	IsTrusted OptBool `json:"is_trusted"`
+	// How email addresses from this connection are trusted for account merging. none never merges on
+	// email alone; validate sends a one-time code to the address before it merges with an existing user,
+	// and before it creates a new user when is_strict_mode is false; trust merges immediately. On a
+	// connection that an organization owns, trust acts as validate, because an admin of that
+	// organization can change its identity provider in the self-serve portal.
+	TrustMode OptUpdateConnectionReqOptions1TrustMode `json:"trust_mode"`
+	// Allow passkeys for users of this connection. When true, users are offered passkey setup after
+	// signing in with this connection (required when the passkey policy is mandatory), and a passkey
+	// sign-in is not sent to this connection by home realm for a user who has signed in with this
+	// connection before (for a connection an organization owns, also only for its members); anyone else
+	// signs in through the connection once. A passkey sign-in does not contact the identity provider, so
+	// disabling a user there does not stop it; remove the user's passkeys in Kinde as well. When omitted,
+	//  the current value is kept.
+	IsPasskeyAllowed OptBool `json:"is_passkey_allowed"`
 }
 
 // GetClientID returns the value of ClientID.
@@ -25991,9 +33309,24 @@ func (s *UpdateConnectionReqOptions1) GetIsUseCustomDomain() OptBool {
 	return s.IsUseCustomDomain
 }
 
+// GetIsAutoJoinOrganizationEnabled returns the value of IsAutoJoinOrganizationEnabled.
+func (s *UpdateConnectionReqOptions1) GetIsAutoJoinOrganizationEnabled() OptBool {
+	return s.IsAutoJoinOrganizationEnabled
+}
+
 // GetIsTrusted returns the value of IsTrusted.
 func (s *UpdateConnectionReqOptions1) GetIsTrusted() OptBool {
 	return s.IsTrusted
+}
+
+// GetTrustMode returns the value of TrustMode.
+func (s *UpdateConnectionReqOptions1) GetTrustMode() OptUpdateConnectionReqOptions1TrustMode {
+	return s.TrustMode
+}
+
+// GetIsPasskeyAllowed returns the value of IsPasskeyAllowed.
+func (s *UpdateConnectionReqOptions1) GetIsPasskeyAllowed() OptBool {
+	return s.IsPasskeyAllowed
 }
 
 // SetClientID sets the value of ClientID.
@@ -26061,9 +33394,24 @@ func (s *UpdateConnectionReqOptions1) SetIsUseCustomDomain(val OptBool) {
 	s.IsUseCustomDomain = val
 }
 
+// SetIsAutoJoinOrganizationEnabled sets the value of IsAutoJoinOrganizationEnabled.
+func (s *UpdateConnectionReqOptions1) SetIsAutoJoinOrganizationEnabled(val OptBool) {
+	s.IsAutoJoinOrganizationEnabled = val
+}
+
 // SetIsTrusted sets the value of IsTrusted.
 func (s *UpdateConnectionReqOptions1) SetIsTrusted(val OptBool) {
 	s.IsTrusted = val
+}
+
+// SetTrustMode sets the value of TrustMode.
+func (s *UpdateConnectionReqOptions1) SetTrustMode(val OptUpdateConnectionReqOptions1TrustMode) {
+	s.TrustMode = val
+}
+
+// SetIsPasskeyAllowed sets the value of IsPasskeyAllowed.
+func (s *UpdateConnectionReqOptions1) SetIsPasskeyAllowed(val OptBool) {
+	s.IsPasskeyAllowed = val
 }
 
 // Controls when the SSO sign-in button is shown for this connection. Replaces
@@ -26111,6 +33459,59 @@ func (s *UpdateConnectionReqOptions1SSOButtonDisplay) UnmarshalText(data []byte)
 		return nil
 	case UpdateConnectionReqOptions1SSOButtonDisplayHide:
 		*s = UpdateConnectionReqOptions1SSOButtonDisplayHide
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How email addresses from this connection are trusted for account merging. none never merges on
+// email alone; validate sends a one-time code to the address before it merges with an existing user,
+// and before it creates a new user when is_strict_mode is false; trust merges immediately. On a
+// connection that an organization owns, trust acts as validate, because an admin of that
+// organization can change its identity provider in the self-serve portal.
+type UpdateConnectionReqOptions1TrustMode string
+
+const (
+	UpdateConnectionReqOptions1TrustModeNone     UpdateConnectionReqOptions1TrustMode = "none"
+	UpdateConnectionReqOptions1TrustModeValidate UpdateConnectionReqOptions1TrustMode = "validate"
+	UpdateConnectionReqOptions1TrustModeTrust    UpdateConnectionReqOptions1TrustMode = "trust"
+)
+
+// AllValues returns all UpdateConnectionReqOptions1TrustMode values.
+func (UpdateConnectionReqOptions1TrustMode) AllValues() []UpdateConnectionReqOptions1TrustMode {
+	return []UpdateConnectionReqOptions1TrustMode{
+		UpdateConnectionReqOptions1TrustModeNone,
+		UpdateConnectionReqOptions1TrustModeValidate,
+		UpdateConnectionReqOptions1TrustModeTrust,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s UpdateConnectionReqOptions1TrustMode) MarshalText() ([]byte, error) {
+	switch s {
+	case UpdateConnectionReqOptions1TrustModeNone:
+		return []byte(s), nil
+	case UpdateConnectionReqOptions1TrustModeValidate:
+		return []byte(s), nil
+	case UpdateConnectionReqOptions1TrustModeTrust:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *UpdateConnectionReqOptions1TrustMode) UnmarshalText(data []byte) error {
+	switch UpdateConnectionReqOptions1TrustMode(data) {
+	case UpdateConnectionReqOptions1TrustModeNone:
+		*s = UpdateConnectionReqOptions1TrustModeNone
+		return nil
+	case UpdateConnectionReqOptions1TrustModeValidate:
+		*s = UpdateConnectionReqOptions1TrustModeValidate
+		return nil
+	case UpdateConnectionReqOptions1TrustModeTrust:
+		*s = UpdateConnectionReqOptions1TrustModeTrust
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -26173,10 +33574,43 @@ type UpdateConnectionReqOptions2 struct {
 	SamlSigningCertificate OptString `json:"saml_signing_certificate"`
 	// Private key associated with the signing certificate.
 	SamlSigningPrivateKey OptString `json:"saml_signing_private_key"`
+	// Accept unsolicited sign-in requests sent to Kinde by the IdP (IdP-initiated SSO). When enabled,
+	// any sign-in request that passes this connection's connection_id also skips the Kinde sign-in
+	// screen and goes straight to the IdP. When omitted, the current value is kept.
+	IsEnableIdpInitiatedSSO OptBool `json:"is_enable_idp_initiated_sso"`
 	// Use custom domain callback URL.
 	IsUseCustomDomain OptBool `json:"is_use_custom_domain"`
-	// Trust this connection for account merging.
+	// Users automatically join the organization that owns this connection when they sign in through it.
+	// Stored on any enterprise connection, but only takes effect once the connection has an owning
+	// organization.
+	IsAutoJoinOrganizationEnabled OptBool `json:"is_auto_join_organization_enabled"`
+	// Deprecated. Use trust_mode instead. true maps to trust_mode trust, false to none. Ignored when
+	// trust_mode is also sent. On update, a stored mode is kept unless this flag contradicts it (false
+	// clears trust, true sets trust). Echoing false does not clear validate.
+	//
+	// Deprecated: schema marks this property as deprecated.
 	IsTrusted OptBool `json:"is_trusted"`
+	// How email addresses from this connection are trusted for account merging. none never merges on
+	// email alone; validate sends a one-time code to the address before it merges with an existing user,
+	// and before it creates a new user when is_strict_mode is false; trust merges immediately. On a
+	// connection that an organization owns, trust acts as validate, because an admin of that
+	// organization can change its identity provider in the self-serve portal.
+	TrustMode OptUpdateConnectionReqOptions2TrustMode `json:"trust_mode"`
+	// Allow passkeys for users of this connection. When true, users are offered passkey setup after
+	// signing in with this connection (required when the passkey policy is mandatory), and a passkey
+	// sign-in is not sent to this connection by home realm for a user who has signed in with this
+	// connection before (for a connection an organization owns, also only for its members); anyone else
+	// signs in through the connection once. A passkey sign-in does not contact the identity provider, so
+	// disabling a user there does not stop it; remove the user's passkeys in Kinde as well. When omitted,
+	//  the current value is kept.
+	IsPasskeyAllowed OptBool `json:"is_passkey_allowed"`
+	// Send the user's email address to the IdP as login_hint, so the IdP can skip account selection when
+	// the user is signed in to more than one account. On a sign-in that starts at Kinde, this is the
+	// email address the application sent as login_hint, and it is not sent when the user signs in with a
+	// different email address. On an IdP-initiated sign-in, it is the email address from the SAML
+	// response. It applies whether or not IdP-initiated SSO is enabled for the connection. When omitted,
+	// the current value is kept.
+	IsEnableLoginHint OptBool `json:"is_enable_login_hint"`
 }
 
 // GetHomeRealmDomains returns the value of HomeRealmDomains.
@@ -26269,14 +33703,39 @@ func (s *UpdateConnectionReqOptions2) GetSamlSigningPrivateKey() OptString {
 	return s.SamlSigningPrivateKey
 }
 
+// GetIsEnableIdpInitiatedSSO returns the value of IsEnableIdpInitiatedSSO.
+func (s *UpdateConnectionReqOptions2) GetIsEnableIdpInitiatedSSO() OptBool {
+	return s.IsEnableIdpInitiatedSSO
+}
+
 // GetIsUseCustomDomain returns the value of IsUseCustomDomain.
 func (s *UpdateConnectionReqOptions2) GetIsUseCustomDomain() OptBool {
 	return s.IsUseCustomDomain
 }
 
+// GetIsAutoJoinOrganizationEnabled returns the value of IsAutoJoinOrganizationEnabled.
+func (s *UpdateConnectionReqOptions2) GetIsAutoJoinOrganizationEnabled() OptBool {
+	return s.IsAutoJoinOrganizationEnabled
+}
+
 // GetIsTrusted returns the value of IsTrusted.
 func (s *UpdateConnectionReqOptions2) GetIsTrusted() OptBool {
 	return s.IsTrusted
+}
+
+// GetTrustMode returns the value of TrustMode.
+func (s *UpdateConnectionReqOptions2) GetTrustMode() OptUpdateConnectionReqOptions2TrustMode {
+	return s.TrustMode
+}
+
+// GetIsPasskeyAllowed returns the value of IsPasskeyAllowed.
+func (s *UpdateConnectionReqOptions2) GetIsPasskeyAllowed() OptBool {
+	return s.IsPasskeyAllowed
+}
+
+// GetIsEnableLoginHint returns the value of IsEnableLoginHint.
+func (s *UpdateConnectionReqOptions2) GetIsEnableLoginHint() OptBool {
+	return s.IsEnableLoginHint
 }
 
 // SetHomeRealmDomains sets the value of HomeRealmDomains.
@@ -26369,14 +33828,39 @@ func (s *UpdateConnectionReqOptions2) SetSamlSigningPrivateKey(val OptString) {
 	s.SamlSigningPrivateKey = val
 }
 
+// SetIsEnableIdpInitiatedSSO sets the value of IsEnableIdpInitiatedSSO.
+func (s *UpdateConnectionReqOptions2) SetIsEnableIdpInitiatedSSO(val OptBool) {
+	s.IsEnableIdpInitiatedSSO = val
+}
+
 // SetIsUseCustomDomain sets the value of IsUseCustomDomain.
 func (s *UpdateConnectionReqOptions2) SetIsUseCustomDomain(val OptBool) {
 	s.IsUseCustomDomain = val
 }
 
+// SetIsAutoJoinOrganizationEnabled sets the value of IsAutoJoinOrganizationEnabled.
+func (s *UpdateConnectionReqOptions2) SetIsAutoJoinOrganizationEnabled(val OptBool) {
+	s.IsAutoJoinOrganizationEnabled = val
+}
+
 // SetIsTrusted sets the value of IsTrusted.
 func (s *UpdateConnectionReqOptions2) SetIsTrusted(val OptBool) {
 	s.IsTrusted = val
+}
+
+// SetTrustMode sets the value of TrustMode.
+func (s *UpdateConnectionReqOptions2) SetTrustMode(val OptUpdateConnectionReqOptions2TrustMode) {
+	s.TrustMode = val
+}
+
+// SetIsPasskeyAllowed sets the value of IsPasskeyAllowed.
+func (s *UpdateConnectionReqOptions2) SetIsPasskeyAllowed(val OptBool) {
+	s.IsPasskeyAllowed = val
+}
+
+// SetIsEnableLoginHint sets the value of IsEnableLoginHint.
+func (s *UpdateConnectionReqOptions2) SetIsEnableLoginHint(val OptBool) {
+	s.IsEnableLoginHint = val
 }
 
 // Format for the Name ID used to identify users in SAML responses.
@@ -26570,10 +34054,499 @@ func (s *UpdateConnectionReqOptions2SignRequestAlgorithm) UnmarshalText(data []b
 	}
 }
 
+// How email addresses from this connection are trusted for account merging. none never merges on
+// email alone; validate sends a one-time code to the address before it merges with an existing user,
+// and before it creates a new user when is_strict_mode is false; trust merges immediately. On a
+// connection that an organization owns, trust acts as validate, because an admin of that
+// organization can change its identity provider in the self-serve portal.
+type UpdateConnectionReqOptions2TrustMode string
+
+const (
+	UpdateConnectionReqOptions2TrustModeNone     UpdateConnectionReqOptions2TrustMode = "none"
+	UpdateConnectionReqOptions2TrustModeValidate UpdateConnectionReqOptions2TrustMode = "validate"
+	UpdateConnectionReqOptions2TrustModeTrust    UpdateConnectionReqOptions2TrustMode = "trust"
+)
+
+// AllValues returns all UpdateConnectionReqOptions2TrustMode values.
+func (UpdateConnectionReqOptions2TrustMode) AllValues() []UpdateConnectionReqOptions2TrustMode {
+	return []UpdateConnectionReqOptions2TrustMode{
+		UpdateConnectionReqOptions2TrustModeNone,
+		UpdateConnectionReqOptions2TrustModeValidate,
+		UpdateConnectionReqOptions2TrustModeTrust,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s UpdateConnectionReqOptions2TrustMode) MarshalText() ([]byte, error) {
+	switch s {
+	case UpdateConnectionReqOptions2TrustModeNone:
+		return []byte(s), nil
+	case UpdateConnectionReqOptions2TrustModeValidate:
+		return []byte(s), nil
+	case UpdateConnectionReqOptions2TrustModeTrust:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *UpdateConnectionReqOptions2TrustMode) UnmarshalText(data []byte) error {
+	switch UpdateConnectionReqOptions2TrustMode(data) {
+	case UpdateConnectionReqOptions2TrustModeNone:
+		*s = UpdateConnectionReqOptions2TrustModeNone
+		return nil
+	case UpdateConnectionReqOptions2TrustModeValidate:
+		*s = UpdateConnectionReqOptions2TrustModeValidate
+		return nil
+	case UpdateConnectionReqOptions2TrustModeTrust:
+		*s = UpdateConnectionReqOptions2TrustModeTrust
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Additional upstream parameters to pass to the identity provider.
 type UpdateConnectionReqOptions2UpstreamParams map[string]jx.Raw
 
 func (s *UpdateConnectionReqOptions2UpstreamParams) init() UpdateConnectionReqOptions2UpstreamParams {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// OpenID Connect connection options (strategy oidc:custom). Kinde reads the endpoints and keys from
+// the issuer's discovery document (/.well-known/openid-configuration) when a user signs in.
+type UpdateConnectionReqOptions3 struct {
+	// Client ID of the application registered with the identity provider. Required while the connection
+	// is enabled for an application or an organization.
+	ClientID OptString `json:"client_id"`
+	// Client secret of that application. Required while the connection is enabled for an application or
+	// an organization.
+	ClientSecret OptString `json:"client_secret"`
+	// The issuer of the identity provider, exactly as its OpenID configuration and ID tokens give it,
+	// for example https://example.okta.com. A discovery URL ending in /.well-known/openid-configuration
+	// is saved as the issuer it is under. Must be an HTTPS URL with no credentials, query or fragment.
+	// Required while the connection is enabled for an application or an organization.
+	Issuer OptString `json:"issuer"`
+	// Only for an issuer that serves many tenants, such as https://login.microsoftonline.
+	// com/organizations/v2.0 for a Microsoft Entra ID multi-tenant app. The IDs of the tenants whose
+	// users may sign in (the tid claim); users of any other tenant are refused, and sign-in fails until
+	// at least one is listed. Leave empty for the issuer of a single tenant. Up to 100 tenants can be
+	// listed. With more than one tenant listed, prefer trust_mode validate, because Microsoft Entra ID
+	// tokens carry no email_verified, and an admin of any listed tenant sets the email addresses of its
+	// users. When omitted, the current value is kept.
+	AllowedTenantIds []string `json:"allowed_tenant_ids"`
+	// Scopes to request. Empty requests openid, profile and email. openid is always requested. When
+	// omitted, the current value is kept.
+	Scopes []string `json:"scopes"`
+	// The ID token claim that holds the ID of the user. Defaults to sub. Send an empty string to go back
+	// to the default.
+	UserIDClaim OptString `json:"user_id_claim"`
+	// The ID token claim that holds the email address of the user. When set, only this claim is read. An
+	// array claim (for example emails) gives its first address. The email_verified claim describes the
+	// standard email claim, but sign-in reads it whatever claim is set here, so with trust_mode trust,
+	// set a claim the identity provider verifies. Defaults to email. Send an empty string to go back to
+	// the default.
+	EmailClaim OptString `json:"email_claim"`
+	// The ID token claim that holds the first name of the user. Defaults to given_name. Send an empty
+	// string to go back to the default.
+	FirstNameClaim OptString `json:"first_name_claim"`
+	// The ID token claim that holds the last name of the user. Defaults to family_name. Send an empty
+	// string to go back to the default.
+	LastNameClaim OptString `json:"last_name_claim"`
+	// The ID token claim that holds the groups of the user, read when is_retrieve_provider_user_groups
+	// is true. Defaults to groups. Send an empty string to go back to the default.
+	GroupsClaim OptString `json:"groups_claim"`
+	// List of domains to limit authentication.
+	HomeRealmDomains []string `json:"home_realm_domains"`
+	// Sync user profile data with the identity provider on sign in.
+	IsSyncUserProfileOnLogin OptBool `json:"is_sync_user_profile_on_login"`
+	// Include the user's groups from the claim set in groups_claim.
+	IsRetrieveProviderUserGroups OptBool `json:"is_retrieve_provider_user_groups"`
+	// Users automatically join the organization that owns this connection when they sign in through it.
+	IsAutoJoinOrganizationEnabled OptBool `json:"is_auto_join_organization_enabled"`
+	// Create a user record in Kinde if the user signing in does not exist.
+	IsCreateMissingUser OptBool `json:"is_create_missing_user"`
+	// Deprecated - Use 'sso_button_display' instead. True maps to "show", false maps to "auto". Ignored
+	// when sso_button_display is also sent.
+	//
+	// Deprecated: schema marks this property as deprecated.
+	IsForceShowSSOButton OptBool `json:"is_force_show_sso_button"`
+	// Controls when the SSO sign-in button is shown for this connection. "auto" shows the button unless
+	// a home realm domain is set, "show" always shows it, "hide" never shows it.
+	SSOButtonDisplay OptUpdateConnectionReqOptions3SSOButtonDisplay `json:"sso_button_display"`
+	// Keep users on this connection only. When false, they can also sign in with their email address
+	// without SSO. Defaults to true.
+	IsStrictMode OptBool `json:"is_strict_mode"`
+	// Additional upstream parameters to pass to the identity provider.
+	UpstreamParams OptUpdateConnectionReqOptions3UpstreamParams `json:"upstream_params"`
+	// Use custom domain callback URL.
+	IsUseCustomDomain OptBool `json:"is_use_custom_domain"`
+	// Deprecated. Use trust_mode instead. true maps to trust_mode trust, false to none. Ignored when
+	// trust_mode is also sent.
+	//
+	// Deprecated: schema marks this property as deprecated.
+	IsTrusted OptBool `json:"is_trusted"`
+	// How email addresses from this connection are trusted for account merging. none never merges on
+	// email alone; validate sends a one-time code to the address before it merges with an existing user,
+	// and before it creates a new user when is_strict_mode is false; trust merges immediately, except
+	// when the ID token has email_verified false, which is then treated as validate. With more than one
+	// tenant in allowed_tenant_ids, prefer validate. trust is accepted, but an admin of any listed
+	// tenant sets the email addresses of its users, and Microsoft Entra ID tokens carry no
+	// email_verified, so trust would merge on whatever address that admin gives a user. On a connection
+	// that an organization owns, trust acts as validate, because an admin of that organization can
+	// change its identity provider in the self-serve portal.
+	TrustMode OptUpdateConnectionReqOptions3TrustMode `json:"trust_mode"`
+	// Allow passkeys for users of this connection. When omitted, the current value is kept.
+	IsPasskeyAllowed OptBool `json:"is_passkey_allowed"`
+}
+
+// GetClientID returns the value of ClientID.
+func (s *UpdateConnectionReqOptions3) GetClientID() OptString {
+	return s.ClientID
+}
+
+// GetClientSecret returns the value of ClientSecret.
+func (s *UpdateConnectionReqOptions3) GetClientSecret() OptString {
+	return s.ClientSecret
+}
+
+// GetIssuer returns the value of Issuer.
+func (s *UpdateConnectionReqOptions3) GetIssuer() OptString {
+	return s.Issuer
+}
+
+// GetAllowedTenantIds returns the value of AllowedTenantIds.
+func (s *UpdateConnectionReqOptions3) GetAllowedTenantIds() []string {
+	return s.AllowedTenantIds
+}
+
+// GetScopes returns the value of Scopes.
+func (s *UpdateConnectionReqOptions3) GetScopes() []string {
+	return s.Scopes
+}
+
+// GetUserIDClaim returns the value of UserIDClaim.
+func (s *UpdateConnectionReqOptions3) GetUserIDClaim() OptString {
+	return s.UserIDClaim
+}
+
+// GetEmailClaim returns the value of EmailClaim.
+func (s *UpdateConnectionReqOptions3) GetEmailClaim() OptString {
+	return s.EmailClaim
+}
+
+// GetFirstNameClaim returns the value of FirstNameClaim.
+func (s *UpdateConnectionReqOptions3) GetFirstNameClaim() OptString {
+	return s.FirstNameClaim
+}
+
+// GetLastNameClaim returns the value of LastNameClaim.
+func (s *UpdateConnectionReqOptions3) GetLastNameClaim() OptString {
+	return s.LastNameClaim
+}
+
+// GetGroupsClaim returns the value of GroupsClaim.
+func (s *UpdateConnectionReqOptions3) GetGroupsClaim() OptString {
+	return s.GroupsClaim
+}
+
+// GetHomeRealmDomains returns the value of HomeRealmDomains.
+func (s *UpdateConnectionReqOptions3) GetHomeRealmDomains() []string {
+	return s.HomeRealmDomains
+}
+
+// GetIsSyncUserProfileOnLogin returns the value of IsSyncUserProfileOnLogin.
+func (s *UpdateConnectionReqOptions3) GetIsSyncUserProfileOnLogin() OptBool {
+	return s.IsSyncUserProfileOnLogin
+}
+
+// GetIsRetrieveProviderUserGroups returns the value of IsRetrieveProviderUserGroups.
+func (s *UpdateConnectionReqOptions3) GetIsRetrieveProviderUserGroups() OptBool {
+	return s.IsRetrieveProviderUserGroups
+}
+
+// GetIsAutoJoinOrganizationEnabled returns the value of IsAutoJoinOrganizationEnabled.
+func (s *UpdateConnectionReqOptions3) GetIsAutoJoinOrganizationEnabled() OptBool {
+	return s.IsAutoJoinOrganizationEnabled
+}
+
+// GetIsCreateMissingUser returns the value of IsCreateMissingUser.
+func (s *UpdateConnectionReqOptions3) GetIsCreateMissingUser() OptBool {
+	return s.IsCreateMissingUser
+}
+
+// GetIsForceShowSSOButton returns the value of IsForceShowSSOButton.
+func (s *UpdateConnectionReqOptions3) GetIsForceShowSSOButton() OptBool {
+	return s.IsForceShowSSOButton
+}
+
+// GetSSOButtonDisplay returns the value of SSOButtonDisplay.
+func (s *UpdateConnectionReqOptions3) GetSSOButtonDisplay() OptUpdateConnectionReqOptions3SSOButtonDisplay {
+	return s.SSOButtonDisplay
+}
+
+// GetIsStrictMode returns the value of IsStrictMode.
+func (s *UpdateConnectionReqOptions3) GetIsStrictMode() OptBool {
+	return s.IsStrictMode
+}
+
+// GetUpstreamParams returns the value of UpstreamParams.
+func (s *UpdateConnectionReqOptions3) GetUpstreamParams() OptUpdateConnectionReqOptions3UpstreamParams {
+	return s.UpstreamParams
+}
+
+// GetIsUseCustomDomain returns the value of IsUseCustomDomain.
+func (s *UpdateConnectionReqOptions3) GetIsUseCustomDomain() OptBool {
+	return s.IsUseCustomDomain
+}
+
+// GetIsTrusted returns the value of IsTrusted.
+func (s *UpdateConnectionReqOptions3) GetIsTrusted() OptBool {
+	return s.IsTrusted
+}
+
+// GetTrustMode returns the value of TrustMode.
+func (s *UpdateConnectionReqOptions3) GetTrustMode() OptUpdateConnectionReqOptions3TrustMode {
+	return s.TrustMode
+}
+
+// GetIsPasskeyAllowed returns the value of IsPasskeyAllowed.
+func (s *UpdateConnectionReqOptions3) GetIsPasskeyAllowed() OptBool {
+	return s.IsPasskeyAllowed
+}
+
+// SetClientID sets the value of ClientID.
+func (s *UpdateConnectionReqOptions3) SetClientID(val OptString) {
+	s.ClientID = val
+}
+
+// SetClientSecret sets the value of ClientSecret.
+func (s *UpdateConnectionReqOptions3) SetClientSecret(val OptString) {
+	s.ClientSecret = val
+}
+
+// SetIssuer sets the value of Issuer.
+func (s *UpdateConnectionReqOptions3) SetIssuer(val OptString) {
+	s.Issuer = val
+}
+
+// SetAllowedTenantIds sets the value of AllowedTenantIds.
+func (s *UpdateConnectionReqOptions3) SetAllowedTenantIds(val []string) {
+	s.AllowedTenantIds = val
+}
+
+// SetScopes sets the value of Scopes.
+func (s *UpdateConnectionReqOptions3) SetScopes(val []string) {
+	s.Scopes = val
+}
+
+// SetUserIDClaim sets the value of UserIDClaim.
+func (s *UpdateConnectionReqOptions3) SetUserIDClaim(val OptString) {
+	s.UserIDClaim = val
+}
+
+// SetEmailClaim sets the value of EmailClaim.
+func (s *UpdateConnectionReqOptions3) SetEmailClaim(val OptString) {
+	s.EmailClaim = val
+}
+
+// SetFirstNameClaim sets the value of FirstNameClaim.
+func (s *UpdateConnectionReqOptions3) SetFirstNameClaim(val OptString) {
+	s.FirstNameClaim = val
+}
+
+// SetLastNameClaim sets the value of LastNameClaim.
+func (s *UpdateConnectionReqOptions3) SetLastNameClaim(val OptString) {
+	s.LastNameClaim = val
+}
+
+// SetGroupsClaim sets the value of GroupsClaim.
+func (s *UpdateConnectionReqOptions3) SetGroupsClaim(val OptString) {
+	s.GroupsClaim = val
+}
+
+// SetHomeRealmDomains sets the value of HomeRealmDomains.
+func (s *UpdateConnectionReqOptions3) SetHomeRealmDomains(val []string) {
+	s.HomeRealmDomains = val
+}
+
+// SetIsSyncUserProfileOnLogin sets the value of IsSyncUserProfileOnLogin.
+func (s *UpdateConnectionReqOptions3) SetIsSyncUserProfileOnLogin(val OptBool) {
+	s.IsSyncUserProfileOnLogin = val
+}
+
+// SetIsRetrieveProviderUserGroups sets the value of IsRetrieveProviderUserGroups.
+func (s *UpdateConnectionReqOptions3) SetIsRetrieveProviderUserGroups(val OptBool) {
+	s.IsRetrieveProviderUserGroups = val
+}
+
+// SetIsAutoJoinOrganizationEnabled sets the value of IsAutoJoinOrganizationEnabled.
+func (s *UpdateConnectionReqOptions3) SetIsAutoJoinOrganizationEnabled(val OptBool) {
+	s.IsAutoJoinOrganizationEnabled = val
+}
+
+// SetIsCreateMissingUser sets the value of IsCreateMissingUser.
+func (s *UpdateConnectionReqOptions3) SetIsCreateMissingUser(val OptBool) {
+	s.IsCreateMissingUser = val
+}
+
+// SetIsForceShowSSOButton sets the value of IsForceShowSSOButton.
+func (s *UpdateConnectionReqOptions3) SetIsForceShowSSOButton(val OptBool) {
+	s.IsForceShowSSOButton = val
+}
+
+// SetSSOButtonDisplay sets the value of SSOButtonDisplay.
+func (s *UpdateConnectionReqOptions3) SetSSOButtonDisplay(val OptUpdateConnectionReqOptions3SSOButtonDisplay) {
+	s.SSOButtonDisplay = val
+}
+
+// SetIsStrictMode sets the value of IsStrictMode.
+func (s *UpdateConnectionReqOptions3) SetIsStrictMode(val OptBool) {
+	s.IsStrictMode = val
+}
+
+// SetUpstreamParams sets the value of UpstreamParams.
+func (s *UpdateConnectionReqOptions3) SetUpstreamParams(val OptUpdateConnectionReqOptions3UpstreamParams) {
+	s.UpstreamParams = val
+}
+
+// SetIsUseCustomDomain sets the value of IsUseCustomDomain.
+func (s *UpdateConnectionReqOptions3) SetIsUseCustomDomain(val OptBool) {
+	s.IsUseCustomDomain = val
+}
+
+// SetIsTrusted sets the value of IsTrusted.
+func (s *UpdateConnectionReqOptions3) SetIsTrusted(val OptBool) {
+	s.IsTrusted = val
+}
+
+// SetTrustMode sets the value of TrustMode.
+func (s *UpdateConnectionReqOptions3) SetTrustMode(val OptUpdateConnectionReqOptions3TrustMode) {
+	s.TrustMode = val
+}
+
+// SetIsPasskeyAllowed sets the value of IsPasskeyAllowed.
+func (s *UpdateConnectionReqOptions3) SetIsPasskeyAllowed(val OptBool) {
+	s.IsPasskeyAllowed = val
+}
+
+// Controls when the SSO sign-in button is shown for this connection. "auto" shows the button unless
+// a home realm domain is set, "show" always shows it, "hide" never shows it.
+type UpdateConnectionReqOptions3SSOButtonDisplay string
+
+const (
+	UpdateConnectionReqOptions3SSOButtonDisplayAuto UpdateConnectionReqOptions3SSOButtonDisplay = "auto"
+	UpdateConnectionReqOptions3SSOButtonDisplayShow UpdateConnectionReqOptions3SSOButtonDisplay = "show"
+	UpdateConnectionReqOptions3SSOButtonDisplayHide UpdateConnectionReqOptions3SSOButtonDisplay = "hide"
+)
+
+// AllValues returns all UpdateConnectionReqOptions3SSOButtonDisplay values.
+func (UpdateConnectionReqOptions3SSOButtonDisplay) AllValues() []UpdateConnectionReqOptions3SSOButtonDisplay {
+	return []UpdateConnectionReqOptions3SSOButtonDisplay{
+		UpdateConnectionReqOptions3SSOButtonDisplayAuto,
+		UpdateConnectionReqOptions3SSOButtonDisplayShow,
+		UpdateConnectionReqOptions3SSOButtonDisplayHide,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s UpdateConnectionReqOptions3SSOButtonDisplay) MarshalText() ([]byte, error) {
+	switch s {
+	case UpdateConnectionReqOptions3SSOButtonDisplayAuto:
+		return []byte(s), nil
+	case UpdateConnectionReqOptions3SSOButtonDisplayShow:
+		return []byte(s), nil
+	case UpdateConnectionReqOptions3SSOButtonDisplayHide:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *UpdateConnectionReqOptions3SSOButtonDisplay) UnmarshalText(data []byte) error {
+	switch UpdateConnectionReqOptions3SSOButtonDisplay(data) {
+	case UpdateConnectionReqOptions3SSOButtonDisplayAuto:
+		*s = UpdateConnectionReqOptions3SSOButtonDisplayAuto
+		return nil
+	case UpdateConnectionReqOptions3SSOButtonDisplayShow:
+		*s = UpdateConnectionReqOptions3SSOButtonDisplayShow
+		return nil
+	case UpdateConnectionReqOptions3SSOButtonDisplayHide:
+		*s = UpdateConnectionReqOptions3SSOButtonDisplayHide
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How email addresses from this connection are trusted for account merging. none never merges on
+// email alone; validate sends a one-time code to the address before it merges with an existing user,
+// and before it creates a new user when is_strict_mode is false; trust merges immediately, except
+// when the ID token has email_verified false, which is then treated as validate. With more than one
+// tenant in allowed_tenant_ids, prefer validate. trust is accepted, but an admin of any listed
+// tenant sets the email addresses of its users, and Microsoft Entra ID tokens carry no
+// email_verified, so trust would merge on whatever address that admin gives a user. On a connection
+// that an organization owns, trust acts as validate, because an admin of that organization can
+// change its identity provider in the self-serve portal.
+type UpdateConnectionReqOptions3TrustMode string
+
+const (
+	UpdateConnectionReqOptions3TrustModeNone     UpdateConnectionReqOptions3TrustMode = "none"
+	UpdateConnectionReqOptions3TrustModeValidate UpdateConnectionReqOptions3TrustMode = "validate"
+	UpdateConnectionReqOptions3TrustModeTrust    UpdateConnectionReqOptions3TrustMode = "trust"
+)
+
+// AllValues returns all UpdateConnectionReqOptions3TrustMode values.
+func (UpdateConnectionReqOptions3TrustMode) AllValues() []UpdateConnectionReqOptions3TrustMode {
+	return []UpdateConnectionReqOptions3TrustMode{
+		UpdateConnectionReqOptions3TrustModeNone,
+		UpdateConnectionReqOptions3TrustModeValidate,
+		UpdateConnectionReqOptions3TrustModeTrust,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s UpdateConnectionReqOptions3TrustMode) MarshalText() ([]byte, error) {
+	switch s {
+	case UpdateConnectionReqOptions3TrustModeNone:
+		return []byte(s), nil
+	case UpdateConnectionReqOptions3TrustModeValidate:
+		return []byte(s), nil
+	case UpdateConnectionReqOptions3TrustModeTrust:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *UpdateConnectionReqOptions3TrustMode) UnmarshalText(data []byte) error {
+	switch UpdateConnectionReqOptions3TrustMode(data) {
+	case UpdateConnectionReqOptions3TrustModeNone:
+		*s = UpdateConnectionReqOptions3TrustModeNone
+		return nil
+	case UpdateConnectionReqOptions3TrustModeValidate:
+		*s = UpdateConnectionReqOptions3TrustModeValidate
+		return nil
+	case UpdateConnectionReqOptions3TrustModeTrust:
+		*s = UpdateConnectionReqOptions3TrustModeTrust
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Additional upstream parameters to pass to the identity provider.
+type UpdateConnectionReqOptions3UpstreamParams map[string]jx.Raw
+
+func (s *UpdateConnectionReqOptions3UpstreamParams) init() UpdateConnectionReqOptions3UpstreamParams {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -26601,6 +34574,17 @@ func (*UpdateDirectoryNotFound) updateDirectoryRes() {}
 type UpdateDirectoryReq struct {
 	// A descriptive name for the SCIM directory.
 	DirectoryName OptString `json:"directory_name"`
+	// Enable or disable the directory. A disabled directory keeps syncing users and
+	// groups from your identity provider, but the organization stops being managed
+	// by directory sync: members it did not provision get their access back.
+	// Disabling also requires the `delete:scim_directories` scope.
+	IsEnabled OptBool `json:"is_enabled"`
+	// Send a `user.created` webhook event (source `scim`) when the directory
+	// provisions a new user. Off by default: provisioning is treated like an import.
+	IsUserCreatedWebhookEnabled OptBool `json:"is_user_created_webhook_enabled"`
+	// Send a `user.updated` webhook event (source `scim`) when the directory changes,
+	// suspends, restores or re-provisions a user. On by default.
+	IsUserUpdatedWebhookEnabled OptBool `json:"is_user_updated_webhook_enabled"`
 }
 
 // GetDirectoryName returns the value of DirectoryName.
@@ -26608,9 +34592,39 @@ func (s *UpdateDirectoryReq) GetDirectoryName() OptString {
 	return s.DirectoryName
 }
 
+// GetIsEnabled returns the value of IsEnabled.
+func (s *UpdateDirectoryReq) GetIsEnabled() OptBool {
+	return s.IsEnabled
+}
+
+// GetIsUserCreatedWebhookEnabled returns the value of IsUserCreatedWebhookEnabled.
+func (s *UpdateDirectoryReq) GetIsUserCreatedWebhookEnabled() OptBool {
+	return s.IsUserCreatedWebhookEnabled
+}
+
+// GetIsUserUpdatedWebhookEnabled returns the value of IsUserUpdatedWebhookEnabled.
+func (s *UpdateDirectoryReq) GetIsUserUpdatedWebhookEnabled() OptBool {
+	return s.IsUserUpdatedWebhookEnabled
+}
+
 // SetDirectoryName sets the value of DirectoryName.
 func (s *UpdateDirectoryReq) SetDirectoryName(val OptString) {
 	s.DirectoryName = val
+}
+
+// SetIsEnabled sets the value of IsEnabled.
+func (s *UpdateDirectoryReq) SetIsEnabled(val OptBool) {
+	s.IsEnabled = val
+}
+
+// SetIsUserCreatedWebhookEnabled sets the value of IsUserCreatedWebhookEnabled.
+func (s *UpdateDirectoryReq) SetIsUserCreatedWebhookEnabled(val OptBool) {
+	s.IsUserCreatedWebhookEnabled = val
+}
+
+// SetIsUserUpdatedWebhookEnabled sets the value of IsUserUpdatedWebhookEnabled.
+func (s *UpdateDirectoryReq) SetIsUserUpdatedWebhookEnabled(val OptBool) {
+	s.IsUserUpdatedWebhookEnabled = val
 }
 
 // Ref: #/components/schemas/update_directory_response
@@ -27141,13 +35155,50 @@ type UpdateOrganizationPasskeyTooManyRequests ErrorResponse
 
 func (*UpdateOrganizationPasskeyTooManyRequests) updateOrganizationPasskeyRes() {}
 
+// UpdateOrganizationPermissionForbidden is response for UpdateOrganizationPermission operation.
+type UpdateOrganizationPermissionForbidden struct{}
+
+func (*UpdateOrganizationPermissionForbidden) updateOrganizationPermissionRes() {}
+
+type UpdateOrganizationPermissionReq struct {
+	// The permission's name (at most 64 characters).
+	Name OptString `json:"name"`
+	// The permission's description (at most 255 characters).
+	Description OptString `json:"description"`
+}
+
+// GetName returns the value of Name.
+func (s *UpdateOrganizationPermissionReq) GetName() OptString {
+	return s.Name
+}
+
+// GetDescription returns the value of Description.
+func (s *UpdateOrganizationPermissionReq) GetDescription() OptString {
+	return s.Description
+}
+
+// SetName sets the value of Name.
+func (s *UpdateOrganizationPermissionReq) SetName(val OptString) {
+	s.Name = val
+}
+
+// SetDescription sets the value of Description.
+func (s *UpdateOrganizationPermissionReq) SetDescription(val OptString) {
+	s.Description = val
+}
+
+// UpdateOrganizationPermissionTooManyRequests is response for UpdateOrganizationPermission operation.
+type UpdateOrganizationPermissionTooManyRequests struct{}
+
+func (*UpdateOrganizationPermissionTooManyRequests) updateOrganizationPermissionRes() {}
+
 // UpdateOrganizationPropertiesForbidden is response for UpdateOrganizationProperties operation.
 type UpdateOrganizationPropertiesForbidden struct{}
 
 func (*UpdateOrganizationPropertiesForbidden) updateOrganizationPropertiesRes() {}
 
 type UpdateOrganizationPropertiesReq struct {
-	// Property keys and values.
+	// Property keys and values. Set a value to an empty string or null to unset it.
 	Properties UpdateOrganizationPropertiesReqProperties `json:"properties"`
 }
 
@@ -27161,7 +35212,7 @@ func (s *UpdateOrganizationPropertiesReq) SetProperties(val UpdateOrganizationPr
 	s.Properties = val
 }
 
-// Property keys and values.
+// Property keys and values. Set a value to an empty string or null to unset it.
 type UpdateOrganizationPropertiesReqProperties struct{}
 
 // UpdateOrganizationPropertiesTooManyRequests is response for UpdateOrganizationProperties operation.
@@ -27488,6 +35539,57 @@ func (s *UpdateOrganizationReqThemeCode) UnmarshalText(data []byte) error {
 	}
 }
 
+// UpdateOrganizationRoleForbidden is response for UpdateOrganizationRole operation.
+type UpdateOrganizationRoleForbidden struct{}
+
+func (*UpdateOrganizationRoleForbidden) updateOrganizationRoleRes() {}
+
+type UpdateOrganizationRoleReq struct {
+	// The role's name.
+	Name OptString `json:"name"`
+	// The role's description.
+	Description OptString `json:"description"`
+	// The IDs of the permissions the role grants, replacing its current set. Omit to leave them
+	// unchanged. Only business-wide permissions marked `is_organization_role_assignable`, and the
+	// organization's own permissions, can be used.
+	Permissions []string `json:"permissions"`
+}
+
+// GetName returns the value of Name.
+func (s *UpdateOrganizationRoleReq) GetName() OptString {
+	return s.Name
+}
+
+// GetDescription returns the value of Description.
+func (s *UpdateOrganizationRoleReq) GetDescription() OptString {
+	return s.Description
+}
+
+// GetPermissions returns the value of Permissions.
+func (s *UpdateOrganizationRoleReq) GetPermissions() []string {
+	return s.Permissions
+}
+
+// SetName sets the value of Name.
+func (s *UpdateOrganizationRoleReq) SetName(val OptString) {
+	s.Name = val
+}
+
+// SetDescription sets the value of Description.
+func (s *UpdateOrganizationRoleReq) SetDescription(val OptString) {
+	s.Description = val
+}
+
+// SetPermissions sets the value of Permissions.
+func (s *UpdateOrganizationRoleReq) SetPermissions(val []string) {
+	s.Permissions = val
+}
+
+// UpdateOrganizationRoleTooManyRequests is response for UpdateOrganizationRole operation.
+type UpdateOrganizationRoleTooManyRequests struct{}
+
+func (*UpdateOrganizationRoleTooManyRequests) updateOrganizationRoleRes() {}
+
 type UpdateOrganizationSessionsBadRequest ErrorResponse
 
 func (*UpdateOrganizationSessionsBadRequest) updateOrganizationSessionsRes() {}
@@ -27625,7 +35727,9 @@ type UpdateOrganizationUsersReqUsersItem struct {
 	ID OptString `json:"id"`
 	// Optional operation, set to 'delete' to remove the user from the organization.
 	Operation OptString `json:"operation"`
-	// Role keys to assign to the user.
+	// Role keys to assign to the user. Business-wide role keys, or this organization's own role keys
+	// while organization-managed roles are available on the business's plan; any other key fails the
+	// request with `INVALID_ROLES`.
 	Roles []string `json:"roles"`
 	// Permission keys to assign to the user.
 	Permissions []string `json:"permissions"`
@@ -27678,6 +35782,9 @@ type UpdateOrganizationUsersResponse struct {
 	UsersAdded   []string  `json:"users_added"`
 	UsersUpdated []string  `json:"users_updated"`
 	UsersRemoved []string  `json:"users_removed"`
+	// Users that were not added because directory sync manages them in another organization. A
+	// directory-managed user belongs only to the organization their directory owns.
+	UsersBlocked []string `json:"users_blocked"`
 }
 
 // GetMessage returns the value of Message.
@@ -27705,6 +35812,11 @@ func (s *UpdateOrganizationUsersResponse) GetUsersRemoved() []string {
 	return s.UsersRemoved
 }
 
+// GetUsersBlocked returns the value of UsersBlocked.
+func (s *UpdateOrganizationUsersResponse) GetUsersBlocked() []string {
+	return s.UsersBlocked
+}
+
 // SetMessage sets the value of Message.
 func (s *UpdateOrganizationUsersResponse) SetMessage(val OptString) {
 	s.Message = val
@@ -27728,6 +35840,11 @@ func (s *UpdateOrganizationUsersResponse) SetUsersUpdated(val []string) {
 // SetUsersRemoved sets the value of UsersRemoved.
 func (s *UpdateOrganizationUsersResponse) SetUsersRemoved(val []string) {
 	s.UsersRemoved = val
+}
+
+// SetUsersBlocked sets the value of UsersBlocked.
+func (s *UpdateOrganizationUsersResponse) SetUsersBlocked(val []string) {
+	s.UsersBlocked = val
 }
 
 func (*UpdateOrganizationUsersResponse) updateOrganizationUsersRes() {}
@@ -27925,6 +36042,10 @@ type UpdatePermissionsReq struct {
 	Description OptString `json:"description"`
 	// The permission identifier to use in code.
 	Key OptString `json:"key"`
+	// Whether organizations can put this permission into roles of their own (organization-managed roles,
+	// Scale plan). Turning this off removes the permission from every organization-managed role that
+	// holds it.
+	IsOrganizationRoleAssignable OptBool `json:"is_organization_role_assignable"`
 }
 
 // GetName returns the value of Name.
@@ -27942,6 +36063,11 @@ func (s *UpdatePermissionsReq) GetKey() OptString {
 	return s.Key
 }
 
+// GetIsOrganizationRoleAssignable returns the value of IsOrganizationRoleAssignable.
+func (s *UpdatePermissionsReq) GetIsOrganizationRoleAssignable() OptBool {
+	return s.IsOrganizationRoleAssignable
+}
+
 // SetName sets the value of Name.
 func (s *UpdatePermissionsReq) SetName(val OptString) {
 	s.Name = val
@@ -27955,6 +36081,11 @@ func (s *UpdatePermissionsReq) SetDescription(val OptString) {
 // SetKey sets the value of Key.
 func (s *UpdatePermissionsReq) SetKey(val OptString) {
 	s.Key = val
+}
+
+// SetIsOrganizationRoleAssignable sets the value of IsOrganizationRoleAssignable.
+func (s *UpdatePermissionsReq) SetIsOrganizationRoleAssignable(val OptBool) {
+	s.IsOrganizationRoleAssignable = val
 }
 
 // UpdatePermissionsTooManyRequests is response for UpdatePermissions operation.
@@ -28325,7 +36456,7 @@ type UpdateUserPropertiesForbidden struct{}
 func (*UpdateUserPropertiesForbidden) updateUserPropertiesRes() {}
 
 type UpdateUserPropertiesReq struct {
-	// Property keys and values.
+	// Property keys and values. Set a value to an empty string or null to unset it.
 	Properties UpdateUserPropertiesReqProperties `json:"properties"`
 }
 
@@ -28339,7 +36470,7 @@ func (s *UpdateUserPropertiesReq) SetProperties(val UpdateUserPropertiesReqPrope
 	s.Properties = val
 }
 
-// Property keys and values.
+// Property keys and values. Set a value to an empty string or null to unset it.
 type UpdateUserPropertiesReqProperties struct{}
 
 // UpdateUserPropertiesTooManyRequests is response for UpdateUserProperties operation.
@@ -28657,7 +36788,7 @@ type User struct {
 	Picture OptString `json:"picture"`
 	// Total number of user sign ins.
 	TotalSignIns OptNilInt `json:"total_sign_ins"`
-	// Number of consecutive failed user sign ins.
+	// Total number of failed user sign-in attempts.
 	FailedSignIns OptNilInt `json:"failed_sign_ins"`
 	// Last sign in date in ISO 8601 format.
 	LastSignedIn OptNilString `json:"last_signed_in"`
@@ -28989,7 +37120,7 @@ type UsersResponseUsersItem struct {
 	Picture OptString `json:"picture"`
 	// Total number of user sign ins.
 	TotalSignIns OptNilInt `json:"total_sign_ins"`
-	// Number of consecutive failed user sign ins.
+	// Total number of failed user sign-in attempts.
 	FailedSignIns OptNilInt `json:"failed_sign_ins"`
 	// Last sign in date in ISO 8601 format.
 	LastSignedIn OptNilString `json:"last_signed_in"`
