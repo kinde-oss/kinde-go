@@ -282,43 +282,67 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 											break
 										}
 										switch elem[0] {
-										case '/': // Prefix: "/scopes/"
+										case '/': // Prefix: "/scopes"
 
-											if l := len("/scopes/"); len(elem) >= l && elem[0:l] == "/scopes/" {
+											if l := len("/scopes"); len(elem) >= l && elem[0:l] == "/scopes" {
 												elem = elem[l:]
 											} else {
 												break
 											}
 
-											// Param: "scope_id"
-											// Leaf parameter, slashes are prohibited
-											idx := strings.IndexByte(elem, '/')
-											if idx >= 0 {
-												break
-											}
-											args[2] = elem
-											elem = ""
-
 											if len(elem) == 0 {
-												// Leaf node.
 												switch r.Method {
-												case "DELETE":
-													s.handleDeleteAPIApplicationScopeRequest([3]string{
+												case "GET":
+													s.handleGetAPIApplicationScopesRequest([2]string{
 														args[0],
 														args[1],
-														args[2],
-													}, elemIsEscaped, w, r)
-												case "POST":
-													s.handleAddAPIApplicationScopeRequest([3]string{
-														args[0],
-														args[1],
-														args[2],
 													}, elemIsEscaped, w, r)
 												default:
-													s.notAllowed(w, r, "DELETE,POST")
+													s.notAllowed(w, r, "GET")
 												}
 
 												return
+											}
+											switch elem[0] {
+											case '/': // Prefix: "/"
+
+												if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
+													elem = elem[l:]
+												} else {
+													break
+												}
+
+												// Param: "scope_id"
+												// Leaf parameter, slashes are prohibited
+												idx := strings.IndexByte(elem, '/')
+												if idx >= 0 {
+													break
+												}
+												args[2] = elem
+												elem = ""
+
+												if len(elem) == 0 {
+													// Leaf node.
+													switch r.Method {
+													case "DELETE":
+														s.handleDeleteAPIApplicationScopeRequest([3]string{
+															args[0],
+															args[1],
+															args[2],
+														}, elemIsEscaped, w, r)
+													case "POST":
+														s.handleAddAPIApplicationScopeRequest([3]string{
+															args[0],
+															args[1],
+															args[2],
+														}, elemIsEscaped, w, r)
+													default:
+														s.notAllowed(w, r, "DELETE,POST")
+													}
+
+													return
+												}
+
 											}
 
 										}
@@ -689,6 +713,106 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 								}
 
+							case 'n': // Prefix: "native_"
+
+								if l := len("native_"); len(elem) >= l && elem[0:l] == "native_" {
+									elem = elem[l:]
+								} else {
+									break
+								}
+
+								if len(elem) == 0 {
+									break
+								}
+								switch elem[0] {
+								case 'a': // Prefix: "apps"
+
+									if l := len("apps"); len(elem) >= l && elem[0:l] == "apps" {
+										elem = elem[l:]
+									} else {
+										break
+									}
+
+									if len(elem) == 0 {
+										switch r.Method {
+										case "GET":
+											s.handleGetApplicationNativeAppsRequest([1]string{
+												args[0],
+											}, elemIsEscaped, w, r)
+										case "POST":
+											s.handleCreateApplicationNativeAppRequest([1]string{
+												args[0],
+											}, elemIsEscaped, w, r)
+										default:
+											s.notAllowed(w, r, "GET,POST")
+										}
+
+										return
+									}
+									switch elem[0] {
+									case '/': // Prefix: "/"
+
+										if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
+											elem = elem[l:]
+										} else {
+											break
+										}
+
+										// Param: "native_app_id"
+										// Leaf parameter, slashes are prohibited
+										idx := strings.IndexByte(elem, '/')
+										if idx >= 0 {
+											break
+										}
+										args[1] = elem
+										elem = ""
+
+										if len(elem) == 0 {
+											// Leaf node.
+											switch r.Method {
+											case "DELETE":
+												s.handleDeleteApplicationNativeAppRequest([2]string{
+													args[0],
+													args[1],
+												}, elemIsEscaped, w, r)
+											case "PATCH":
+												s.handleUpdateApplicationNativeAppRequest([2]string{
+													args[0],
+													args[1],
+												}, elemIsEscaped, w, r)
+											default:
+												s.notAllowed(w, r, "DELETE,PATCH")
+											}
+
+											return
+										}
+
+									}
+
+								case 's': // Prefix: "sign_in"
+
+									if l := len("sign_in"); len(elem) >= l && elem[0:l] == "sign_in" {
+										elem = elem[l:]
+									} else {
+										break
+									}
+
+									if len(elem) == 0 {
+										// Leaf node.
+										switch r.Method {
+										case "PUT":
+											s.handleUpdateApplicationNativeSignInRequest([1]string{
+												args[0],
+											}, elemIsEscaped, w, r)
+										default:
+											s.notAllowed(w, r, "PUT")
+										}
+
+										return
+									}
+
+								}
+
 							case 'p': // Prefix: "properties"
 
 								if l := len("properties"); len(elem) >= l && elem[0:l] == "properties" {
@@ -807,7 +931,6 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						}
 
 						if len(elem) == 0 {
-							// Leaf node.
 							switch r.Method {
 							case "GET":
 								s.handleGetBillingAgreementsRequest([0]string{}, elemIsEscaped, w, r)
@@ -818,6 +941,62 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 							}
 
 							return
+						}
+						switch elem[0] {
+						case '/': // Prefix: "/"
+
+							if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
+								elem = elem[l:]
+							} else {
+								break
+							}
+
+							// Param: "agreement_id"
+							// Match until "/"
+							idx := strings.IndexByte(elem, '/')
+							if idx < 0 {
+								idx = len(elem)
+							}
+							args[0] = elem[:idx]
+							elem = elem[idx:]
+
+							if len(elem) == 0 {
+								switch r.Method {
+								case "DELETE":
+									s.handleDeleteBillingAgreementRequest([1]string{
+										args[0],
+									}, elemIsEscaped, w, r)
+								default:
+									s.notAllowed(w, r, "DELETE")
+								}
+
+								return
+							}
+							switch elem[0] {
+							case '/': // Prefix: "/cancellation"
+
+								if l := len("/cancellation"); len(elem) >= l && elem[0:l] == "/cancellation" {
+									elem = elem[l:]
+								} else {
+									break
+								}
+
+								if len(elem) == 0 {
+									// Leaf node.
+									switch r.Method {
+									case "DELETE":
+										s.handleRevertBillingAgreementCancellationRequest([1]string{
+											args[0],
+										}, elemIsEscaped, w, r)
+									default:
+										s.notAllowed(w, r, "DELETE")
+									}
+
+									return
+								}
+
+							}
+
 						}
 
 					case 'e': // Prefix: "entitlements"
@@ -851,10 +1030,32 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						if len(elem) == 0 {
 							// Leaf node.
 							switch r.Method {
+							case "GET":
+								s.handleGetBillingMeterUsageRequest([0]string{}, elemIsEscaped, w, r)
 							case "POST":
 								s.handleCreateMeterUsageRecordRequest([0]string{}, elemIsEscaped, w, r)
 							default:
-								s.notAllowed(w, r, "POST")
+								s.notAllowed(w, r, "GET,POST")
+							}
+
+							return
+						}
+
+					case 'o': // Prefix: "one_time_purchases"
+
+						if l := len("one_time_purchases"); len(elem) >= l && elem[0:l] == "one_time_purchases" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						if len(elem) == 0 {
+							// Leaf node.
+							switch r.Method {
+							case "GET":
+								s.handleGetBillingOneTimePurchasesRequest([0]string{}, elemIsEscaped, w, r)
+							default:
+								s.notAllowed(w, r, "GET")
 							}
 
 							return
@@ -1070,16 +1271,15 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					}
 
 					// Param: "directory_id"
-					// Leaf parameter, slashes are prohibited
+					// Match until "/"
 					idx := strings.IndexByte(elem, '/')
-					if idx >= 0 {
-						break
+					if idx < 0 {
+						idx = len(elem)
 					}
-					args[0] = elem
-					elem = ""
+					args[0] = elem[:idx]
+					elem = elem[idx:]
 
 					if len(elem) == 0 {
-						// Leaf node.
 						switch r.Method {
 						case "DELETE":
 							s.handleDeleteDirectoryRequest([1]string{
@@ -1098,6 +1298,30 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						}
 
 						return
+					}
+					switch elem[0] {
+					case '/': // Prefix: "/rotate_secret"
+
+						if l := len("/rotate_secret"); len(elem) >= l && elem[0:l] == "/rotate_secret" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						if len(elem) == 0 {
+							// Leaf node.
+							switch r.Method {
+							case "POST":
+								s.handleRotateDirectorySecretRequest([1]string{
+									args[0],
+								}, elemIsEscaped, w, r)
+							default:
+								s.notAllowed(w, r, "POST")
+							}
+
+							return
+						}
+
 					}
 
 				}
@@ -1460,43 +1684,64 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					break
 				}
 				switch elem[0] {
-				case 'd': // Prefix: "dentities/"
+				case 'd': // Prefix: "dentities"
 
-					if l := len("dentities/"); len(elem) >= l && elem[0:l] == "dentities/" {
+					if l := len("dentities"); len(elem) >= l && elem[0:l] == "dentities" {
 						elem = elem[l:]
 					} else {
 						break
 					}
 
-					// Param: "identity_id"
-					// Leaf parameter, slashes are prohibited
-					idx := strings.IndexByte(elem, '/')
-					if idx >= 0 {
-						break
-					}
-					args[0] = elem
-					elem = ""
-
 					if len(elem) == 0 {
-						// Leaf node.
 						switch r.Method {
-						case "DELETE":
-							s.handleDeleteIdentityRequest([1]string{
-								args[0],
-							}, elemIsEscaped, w, r)
 						case "GET":
-							s.handleGetIdentityRequest([1]string{
-								args[0],
-							}, elemIsEscaped, w, r)
-						case "PATCH":
-							s.handleUpdateIdentityRequest([1]string{
-								args[0],
-							}, elemIsEscaped, w, r)
+							s.handleGetIdentitiesRequest([0]string{}, elemIsEscaped, w, r)
 						default:
-							s.notAllowed(w, r, "DELETE,GET,PATCH")
+							s.notAllowed(w, r, "GET")
 						}
 
 						return
+					}
+					switch elem[0] {
+					case '/': // Prefix: "/"
+
+						if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						// Param: "identity_id"
+						// Leaf parameter, slashes are prohibited
+						idx := strings.IndexByte(elem, '/')
+						if idx >= 0 {
+							break
+						}
+						args[0] = elem
+						elem = ""
+
+						if len(elem) == 0 {
+							// Leaf node.
+							switch r.Method {
+							case "DELETE":
+								s.handleDeleteIdentityRequest([1]string{
+									args[0],
+								}, elemIsEscaped, w, r)
+							case "GET":
+								s.handleGetIdentityRequest([1]string{
+									args[0],
+								}, elemIsEscaped, w, r)
+							case "PATCH":
+								s.handleUpdateIdentityRequest([1]string{
+									args[0],
+								}, elemIsEscaped, w, r)
+							default:
+								s.notAllowed(w, r, "DELETE,GET,PATCH")
+							}
+
+							return
+						}
+
 					}
 
 				case 'n': // Prefix: "ndustries"
@@ -1945,12 +2190,16 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 								if len(elem) == 0 {
 									// Leaf node.
 									switch r.Method {
+									case "GET":
+										s.handleGetOrganizationMFARequest([1]string{
+											args[0],
+										}, elemIsEscaped, w, r)
 									case "PUT":
 										s.handleReplaceOrganizationMFARequest([1]string{
 											args[0],
 										}, elemIsEscaped, w, r)
 									default:
-										s.notAllowed(w, r, "PUT")
+										s.notAllowed(w, r, "GET,PUT")
 									}
 
 									return
@@ -1992,6 +2241,75 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 										}
 
 										return
+									}
+
+								case 'e': // Prefix: "ermissions"
+
+									if l := len("ermissions"); len(elem) >= l && elem[0:l] == "ermissions" {
+										elem = elem[l:]
+									} else {
+										break
+									}
+
+									if len(elem) == 0 {
+										switch r.Method {
+										case "GET":
+											s.handleGetOrganizationPermissionsRequest([1]string{
+												args[0],
+											}, elemIsEscaped, w, r)
+										case "POST":
+											s.handleCreateOrganizationPermissionRequest([1]string{
+												args[0],
+											}, elemIsEscaped, w, r)
+										default:
+											s.notAllowed(w, r, "GET,POST")
+										}
+
+										return
+									}
+									switch elem[0] {
+									case '/': // Prefix: "/"
+
+										if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
+											elem = elem[l:]
+										} else {
+											break
+										}
+
+										// Param: "permission_id"
+										// Leaf parameter, slashes are prohibited
+										idx := strings.IndexByte(elem, '/')
+										if idx >= 0 {
+											break
+										}
+										args[1] = elem
+										elem = ""
+
+										if len(elem) == 0 {
+											// Leaf node.
+											switch r.Method {
+											case "DELETE":
+												s.handleDeleteOrganizationPermissionRequest([2]string{
+													args[0],
+													args[1],
+												}, elemIsEscaped, w, r)
+											case "GET":
+												s.handleGetOrganizationPermissionRequest([2]string{
+													args[0],
+													args[1],
+												}, elemIsEscaped, w, r)
+											case "PATCH":
+												s.handleUpdateOrganizationPermissionRequest([2]string{
+													args[0],
+													args[1],
+												}, elemIsEscaped, w, r)
+											default:
+												s.notAllowed(w, r, "DELETE,GET,PATCH")
+											}
+
+											return
+										}
+
 									}
 
 								case 'r': // Prefix: "roperties"
@@ -2055,25 +2373,29 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 								}
 
-							case 'r': // Prefix: "roles/"
+							case 'r': // Prefix: "roles"
 
-								if l := len("roles/"); len(elem) >= l && elem[0:l] == "roles/" {
+								if l := len("roles"); len(elem) >= l && elem[0:l] == "roles" {
 									elem = elem[l:]
 								} else {
 									break
 								}
 
-								// Param: "role_id"
-								// Match until "/"
-								idx := strings.IndexByte(elem, '/')
-								if idx < 0 {
-									idx = len(elem)
-								}
-								args[1] = elem[:idx]
-								elem = elem[idx:]
-
 								if len(elem) == 0 {
-									break
+									switch r.Method {
+									case "GET":
+										s.handleGetOrganizationRolesRequest([1]string{
+											args[0],
+										}, elemIsEscaped, w, r)
+									case "POST":
+										s.handleCreateOrganizationRoleRequest([1]string{
+											args[0],
+										}, elemIsEscaped, w, r)
+									default:
+										s.notAllowed(w, r, "GET,POST")
+									}
+
+									return
 								}
 								switch elem[0] {
 								case '/': // Prefix: "/"
@@ -2084,58 +2406,54 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 										break
 									}
 
+									// Param: "role_id"
+									// Match until "/"
+									idx := strings.IndexByte(elem, '/')
+									if idx < 0 {
+										idx = len(elem)
+									}
+									args[1] = elem[:idx]
+									elem = elem[idx:]
+
 									if len(elem) == 0 {
-										break
+										switch r.Method {
+										case "DELETE":
+											s.handleDeleteOrganizationRoleRequest([2]string{
+												args[0],
+												args[1],
+											}, elemIsEscaped, w, r)
+										case "GET":
+											s.handleGetOrganizationRoleRequest([2]string{
+												args[0],
+												args[1],
+											}, elemIsEscaped, w, r)
+										case "PATCH":
+											s.handleUpdateOrganizationRoleRequest([2]string{
+												args[0],
+												args[1],
+											}, elemIsEscaped, w, r)
+										default:
+											s.notAllowed(w, r, "DELETE,GET,PATCH")
+										}
+
+										return
 									}
 									switch elem[0] {
-									case 'a': // Prefix: "active_users/count"
+									case '/': // Prefix: "/"
 
-										if l := len("active_users/count"); len(elem) >= l && elem[0:l] == "active_users/count" {
+										if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 											elem = elem[l:]
 										} else {
 											break
 										}
 
 										if len(elem) == 0 {
-											// Leaf node.
-											switch r.Method {
-											case "GET":
-												s.handleGetOrganizationRoleActiveUsersCountRequest([2]string{
-													args[0],
-													args[1],
-												}, elemIsEscaped, w, r)
-											default:
-												s.notAllowed(w, r, "GET")
-											}
-
-											return
-										}
-
-									case 'u': // Prefix: "users"
-
-										if l := len("users"); len(elem) >= l && elem[0:l] == "users" {
-											elem = elem[l:]
-										} else {
 											break
-										}
-
-										if len(elem) == 0 {
-											switch r.Method {
-											case "GET":
-												s.handleGetOrganizationRoleUsersRequest([2]string{
-													args[0],
-													args[1],
-												}, elemIsEscaped, w, r)
-											default:
-												s.notAllowed(w, r, "GET")
-											}
-
-											return
 										}
 										switch elem[0] {
-										case '/': // Prefix: "/count"
+										case 'a': // Prefix: "active_users/count"
 
-											if l := len("/count"); len(elem) >= l && elem[0:l] == "/count" {
+											if l := len("active_users/count"); len(elem) >= l && elem[0:l] == "active_users/count" {
 												elem = elem[l:]
 											} else {
 												break
@@ -2145,7 +2463,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 												// Leaf node.
 												switch r.Method {
 												case "GET":
-													s.handleGetOrganizationRoleUsersCountRequest([2]string{
+													s.handleGetOrganizationRoleActiveUsersCountRequest([2]string{
 														args[0],
 														args[1],
 													}, elemIsEscaped, w, r)
@@ -2154,6 +2472,53 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 												}
 
 												return
+											}
+
+										case 'u': // Prefix: "users"
+
+											if l := len("users"); len(elem) >= l && elem[0:l] == "users" {
+												elem = elem[l:]
+											} else {
+												break
+											}
+
+											if len(elem) == 0 {
+												switch r.Method {
+												case "GET":
+													s.handleGetOrganizationRoleUsersRequest([2]string{
+														args[0],
+														args[1],
+													}, elemIsEscaped, w, r)
+												default:
+													s.notAllowed(w, r, "GET")
+												}
+
+												return
+											}
+											switch elem[0] {
+											case '/': // Prefix: "/count"
+
+												if l := len("/count"); len(elem) >= l && elem[0:l] == "/count" {
+													elem = elem[l:]
+												} else {
+													break
+												}
+
+												if len(elem) == 0 {
+													// Leaf node.
+													switch r.Method {
+													case "GET":
+														s.handleGetOrganizationRoleUsersCountRequest([2]string{
+															args[0],
+															args[1],
+														}, elemIsEscaped, w, r)
+													default:
+														s.notAllowed(w, r, "GET")
+													}
+
+													return
+												}
+
 											}
 
 										}
@@ -3907,45 +4272,70 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											break
 										}
 										switch elem[0] {
-										case '/': // Prefix: "/scopes/"
+										case '/': // Prefix: "/scopes"
 
-											if l := len("/scopes/"); len(elem) >= l && elem[0:l] == "/scopes/" {
+											if l := len("/scopes"); len(elem) >= l && elem[0:l] == "/scopes" {
 												elem = elem[l:]
 											} else {
 												break
 											}
 
-											// Param: "scope_id"
-											// Leaf parameter, slashes are prohibited
-											idx := strings.IndexByte(elem, '/')
-											if idx >= 0 {
-												break
-											}
-											args[2] = elem
-											elem = ""
-
 											if len(elem) == 0 {
-												// Leaf node.
 												switch method {
-												case "DELETE":
-													r.name = DeleteAPIApplicationScopeOperation
-													r.summary = "Delete API application scope"
-													r.operationID = "deleteAPIApplicationScope"
-													r.pathPattern = "/api/v1/apis/{api_id}/applications/{application_id}/scopes/{scope_id}"
+												case "GET":
+													r.name = GetAPIApplicationScopesOperation
+													r.summary = "Get API application scopes"
+													r.operationID = "getAPIApplicationScopes"
+													r.pathPattern = "/api/v1/apis/{api_id}/applications/{application_id}/scopes"
 													r.args = args
-													r.count = 3
-													return r, true
-												case "POST":
-													r.name = AddAPIApplicationScopeOperation
-													r.summary = "Add scope to API application"
-													r.operationID = "addAPIApplicationScope"
-													r.pathPattern = "/api/v1/apis/{api_id}/applications/{application_id}/scopes/{scope_id}"
-													r.args = args
-													r.count = 3
+													r.count = 2
 													return r, true
 												default:
 													return
 												}
+											}
+											switch elem[0] {
+											case '/': // Prefix: "/"
+
+												if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
+													elem = elem[l:]
+												} else {
+													break
+												}
+
+												// Param: "scope_id"
+												// Leaf parameter, slashes are prohibited
+												idx := strings.IndexByte(elem, '/')
+												if idx >= 0 {
+													break
+												}
+												args[2] = elem
+												elem = ""
+
+												if len(elem) == 0 {
+													// Leaf node.
+													switch method {
+													case "DELETE":
+														r.name = DeleteAPIApplicationScopeOperation
+														r.summary = "Delete API application scope"
+														r.operationID = "deleteAPIApplicationScope"
+														r.pathPattern = "/api/v1/apis/{api_id}/applications/{application_id}/scopes/{scope_id}"
+														r.args = args
+														r.count = 3
+														return r, true
+													case "POST":
+														r.name = AddAPIApplicationScopeOperation
+														r.summary = "Add scope to API application"
+														r.operationID = "addAPIApplicationScope"
+														r.pathPattern = "/api/v1/apis/{api_id}/applications/{application_id}/scopes/{scope_id}"
+														r.args = args
+														r.count = 3
+														return r, true
+													default:
+														return
+													}
+												}
+
 											}
 
 										}
@@ -4389,6 +4779,118 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 
 								}
 
+							case 'n': // Prefix: "native_"
+
+								if l := len("native_"); len(elem) >= l && elem[0:l] == "native_" {
+									elem = elem[l:]
+								} else {
+									break
+								}
+
+								if len(elem) == 0 {
+									break
+								}
+								switch elem[0] {
+								case 'a': // Prefix: "apps"
+
+									if l := len("apps"); len(elem) >= l && elem[0:l] == "apps" {
+										elem = elem[l:]
+									} else {
+										break
+									}
+
+									if len(elem) == 0 {
+										switch method {
+										case "GET":
+											r.name = GetApplicationNativeAppsOperation
+											r.summary = "List native apps"
+											r.operationID = "getApplicationNativeApps"
+											r.pathPattern = "/api/v1/applications/{application_id}/native_apps"
+											r.args = args
+											r.count = 1
+											return r, true
+										case "POST":
+											r.name = CreateApplicationNativeAppOperation
+											r.summary = "Register a native app"
+											r.operationID = "createApplicationNativeApp"
+											r.pathPattern = "/api/v1/applications/{application_id}/native_apps"
+											r.args = args
+											r.count = 1
+											return r, true
+										default:
+											return
+										}
+									}
+									switch elem[0] {
+									case '/': // Prefix: "/"
+
+										if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
+											elem = elem[l:]
+										} else {
+											break
+										}
+
+										// Param: "native_app_id"
+										// Leaf parameter, slashes are prohibited
+										idx := strings.IndexByte(elem, '/')
+										if idx >= 0 {
+											break
+										}
+										args[1] = elem
+										elem = ""
+
+										if len(elem) == 0 {
+											// Leaf node.
+											switch method {
+											case "DELETE":
+												r.name = DeleteApplicationNativeAppOperation
+												r.summary = "Remove a native app"
+												r.operationID = "deleteApplicationNativeApp"
+												r.pathPattern = "/api/v1/applications/{application_id}/native_apps/{native_app_id}"
+												r.args = args
+												r.count = 2
+												return r, true
+											case "PATCH":
+												r.name = UpdateApplicationNativeAppOperation
+												r.summary = "Update a native app"
+												r.operationID = "updateApplicationNativeApp"
+												r.pathPattern = "/api/v1/applications/{application_id}/native_apps/{native_app_id}"
+												r.args = args
+												r.count = 2
+												return r, true
+											default:
+												return
+											}
+										}
+
+									}
+
+								case 's': // Prefix: "sign_in"
+
+									if l := len("sign_in"); len(elem) >= l && elem[0:l] == "sign_in" {
+										elem = elem[l:]
+									} else {
+										break
+									}
+
+									if len(elem) == 0 {
+										// Leaf node.
+										switch method {
+										case "PUT":
+											r.name = UpdateApplicationNativeSignInOperation
+											r.summary = "Turn native sign-in on or off"
+											r.operationID = "updateApplicationNativeSignIn"
+											r.pathPattern = "/api/v1/applications/{application_id}/native_sign_in"
+											r.args = args
+											r.count = 1
+											return r, true
+										default:
+											return
+										}
+									}
+
+								}
+
 							case 'p': // Prefix: "properties"
 
 								if l := len("properties"); len(elem) >= l && elem[0:l] == "properties" {
@@ -4512,7 +5014,6 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						}
 
 						if len(elem) == 0 {
-							// Leaf node.
 							switch method {
 							case "GET":
 								r.name = GetBillingAgreementsOperation
@@ -4533,6 +5034,66 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							default:
 								return
 							}
+						}
+						switch elem[0] {
+						case '/': // Prefix: "/"
+
+							if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
+								elem = elem[l:]
+							} else {
+								break
+							}
+
+							// Param: "agreement_id"
+							// Match until "/"
+							idx := strings.IndexByte(elem, '/')
+							if idx < 0 {
+								idx = len(elem)
+							}
+							args[0] = elem[:idx]
+							elem = elem[idx:]
+
+							if len(elem) == 0 {
+								switch method {
+								case "DELETE":
+									r.name = DeleteBillingAgreementOperation
+									r.summary = "Cancel billing agreement"
+									r.operationID = "deleteBillingAgreement"
+									r.pathPattern = "/api/v1/billing/agreements/{agreement_id}"
+									r.args = args
+									r.count = 1
+									return r, true
+								default:
+									return
+								}
+							}
+							switch elem[0] {
+							case '/': // Prefix: "/cancellation"
+
+								if l := len("/cancellation"); len(elem) >= l && elem[0:l] == "/cancellation" {
+									elem = elem[l:]
+								} else {
+									break
+								}
+
+								if len(elem) == 0 {
+									// Leaf node.
+									switch method {
+									case "DELETE":
+										r.name = RevertBillingAgreementCancellationOperation
+										r.summary = "Revert a scheduled billing agreement cancellation"
+										r.operationID = "revertBillingAgreementCancellation"
+										r.pathPattern = "/api/v1/billing/agreements/{agreement_id}/cancellation"
+										r.args = args
+										r.count = 1
+										return r, true
+									default:
+										return
+									}
+								}
+
+							}
+
 						}
 
 					case 'e': // Prefix: "entitlements"
@@ -4570,11 +5131,43 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						if len(elem) == 0 {
 							// Leaf node.
 							switch method {
+							case "GET":
+								r.name = GetBillingMeterUsageOperation
+								r.summary = "Get billing meter usage"
+								r.operationID = "getBillingMeterUsage"
+								r.pathPattern = "/api/v1/billing/meter_usage"
+								r.args = args
+								r.count = 0
+								return r, true
 							case "POST":
 								r.name = CreateMeterUsageRecordOperation
 								r.summary = "Create meter usage record"
 								r.operationID = "createMeterUsageRecord"
 								r.pathPattern = "/api/v1/billing/meter_usage"
+								r.args = args
+								r.count = 0
+								return r, true
+							default:
+								return
+							}
+						}
+
+					case 'o': // Prefix: "one_time_purchases"
+
+						if l := len("one_time_purchases"); len(elem) >= l && elem[0:l] == "one_time_purchases" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						if len(elem) == 0 {
+							// Leaf node.
+							switch method {
+							case "GET":
+								r.name = GetBillingOneTimePurchasesOperation
+								r.summary = "Get billing one-time purchases"
+								r.operationID = "getBillingOneTimePurchases"
+								r.pathPattern = "/api/v1/billing/one_time_purchases"
 								r.args = args
 								r.count = 0
 								return r, true
@@ -4849,16 +5442,15 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					}
 
 					// Param: "directory_id"
-					// Leaf parameter, slashes are prohibited
+					// Match until "/"
 					idx := strings.IndexByte(elem, '/')
-					if idx >= 0 {
-						break
+					if idx < 0 {
+						idx = len(elem)
 					}
-					args[0] = elem
-					elem = ""
+					args[0] = elem[:idx]
+					elem = elem[idx:]
 
 					if len(elem) == 0 {
-						// Leaf node.
 						switch method {
 						case "DELETE":
 							r.name = DeleteDirectoryOperation
@@ -4887,6 +5479,32 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						default:
 							return
 						}
+					}
+					switch elem[0] {
+					case '/': // Prefix: "/rotate_secret"
+
+						if l := len("/rotate_secret"); len(elem) >= l && elem[0:l] == "/rotate_secret" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						if len(elem) == 0 {
+							// Leaf node.
+							switch method {
+							case "POST":
+								r.name = RotateDirectorySecretOperation
+								r.summary = "Rotate SCIM directory secret token"
+								r.operationID = "rotateDirectorySecret"
+								r.pathPattern = "/api/v1/directories/{directory_id}/rotate_secret"
+								r.args = args
+								r.count = 1
+								return r, true
+							default:
+								return
+							}
+						}
+
 					}
 
 				}
@@ -5315,53 +5933,78 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					break
 				}
 				switch elem[0] {
-				case 'd': // Prefix: "dentities/"
+				case 'd': // Prefix: "dentities"
 
-					if l := len("dentities/"); len(elem) >= l && elem[0:l] == "dentities/" {
+					if l := len("dentities"); len(elem) >= l && elem[0:l] == "dentities" {
 						elem = elem[l:]
 					} else {
 						break
 					}
 
-					// Param: "identity_id"
-					// Leaf parameter, slashes are prohibited
-					idx := strings.IndexByte(elem, '/')
-					if idx >= 0 {
-						break
-					}
-					args[0] = elem
-					elem = ""
-
 					if len(elem) == 0 {
-						// Leaf node.
 						switch method {
-						case "DELETE":
-							r.name = DeleteIdentityOperation
-							r.summary = "Delete identity"
-							r.operationID = "DeleteIdentity"
-							r.pathPattern = "/api/v1/identities/{identity_id}"
-							r.args = args
-							r.count = 1
-							return r, true
 						case "GET":
-							r.name = GetIdentityOperation
-							r.summary = "Get identity"
-							r.operationID = "GetIdentity"
-							r.pathPattern = "/api/v1/identities/{identity_id}"
+							r.name = GetIdentitiesOperation
+							r.summary = "Get identities"
+							r.operationID = "getIdentities"
+							r.pathPattern = "/api/v1/identities"
 							r.args = args
-							r.count = 1
-							return r, true
-						case "PATCH":
-							r.name = UpdateIdentityOperation
-							r.summary = "Update identity"
-							r.operationID = "UpdateIdentity"
-							r.pathPattern = "/api/v1/identities/{identity_id}"
-							r.args = args
-							r.count = 1
+							r.count = 0
 							return r, true
 						default:
 							return
 						}
+					}
+					switch elem[0] {
+					case '/': // Prefix: "/"
+
+						if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						// Param: "identity_id"
+						// Leaf parameter, slashes are prohibited
+						idx := strings.IndexByte(elem, '/')
+						if idx >= 0 {
+							break
+						}
+						args[0] = elem
+						elem = ""
+
+						if len(elem) == 0 {
+							// Leaf node.
+							switch method {
+							case "DELETE":
+								r.name = DeleteIdentityOperation
+								r.summary = "Delete identity"
+								r.operationID = "DeleteIdentity"
+								r.pathPattern = "/api/v1/identities/{identity_id}"
+								r.args = args
+								r.count = 1
+								return r, true
+							case "GET":
+								r.name = GetIdentityOperation
+								r.summary = "Get identity"
+								r.operationID = "GetIdentity"
+								r.pathPattern = "/api/v1/identities/{identity_id}"
+								r.args = args
+								r.count = 1
+								return r, true
+							case "PATCH":
+								r.name = UpdateIdentityOperation
+								r.summary = "Update identity"
+								r.operationID = "UpdateIdentity"
+								r.pathPattern = "/api/v1/identities/{identity_id}"
+								r.args = args
+								r.count = 1
+								return r, true
+							default:
+								return
+							}
+						}
+
 					}
 
 				case 'n': // Prefix: "ndustries"
@@ -5872,6 +6515,14 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								if len(elem) == 0 {
 									// Leaf node.
 									switch method {
+									case "GET":
+										r.name = GetOrganizationMFAOperation
+										r.summary = "Get Organization MFA Configuration"
+										r.operationID = "GetOrganizationMFA"
+										r.pathPattern = "/api/v1/organizations/{org_code}/mfa"
+										r.args = args
+										r.count = 1
+										return r, true
 									case "PUT":
 										r.name = ReplaceOrganizationMFAOperation
 										r.summary = "Replace Organization MFA Configuration"
@@ -5927,6 +6578,88 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										default:
 											return
 										}
+									}
+
+								case 'e': // Prefix: "ermissions"
+
+									if l := len("ermissions"); len(elem) >= l && elem[0:l] == "ermissions" {
+										elem = elem[l:]
+									} else {
+										break
+									}
+
+									if len(elem) == 0 {
+										switch method {
+										case "GET":
+											r.name = GetOrganizationPermissionsOperation
+											r.summary = "List organization-managed permissions"
+											r.operationID = "GetOrganizationPermissions"
+											r.pathPattern = "/api/v1/organizations/{org_code}/permissions"
+											r.args = args
+											r.count = 1
+											return r, true
+										case "POST":
+											r.name = CreateOrganizationPermissionOperation
+											r.summary = "Create organization-managed permission"
+											r.operationID = "CreateOrganizationPermission"
+											r.pathPattern = "/api/v1/organizations/{org_code}/permissions"
+											r.args = args
+											r.count = 1
+											return r, true
+										default:
+											return
+										}
+									}
+									switch elem[0] {
+									case '/': // Prefix: "/"
+
+										if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
+											elem = elem[l:]
+										} else {
+											break
+										}
+
+										// Param: "permission_id"
+										// Leaf parameter, slashes are prohibited
+										idx := strings.IndexByte(elem, '/')
+										if idx >= 0 {
+											break
+										}
+										args[1] = elem
+										elem = ""
+
+										if len(elem) == 0 {
+											// Leaf node.
+											switch method {
+											case "DELETE":
+												r.name = DeleteOrganizationPermissionOperation
+												r.summary = "Delete organization-managed permission"
+												r.operationID = "DeleteOrganizationPermission"
+												r.pathPattern = "/api/v1/organizations/{org_code}/permissions/{permission_id}"
+												r.args = args
+												r.count = 2
+												return r, true
+											case "GET":
+												r.name = GetOrganizationPermissionOperation
+												r.summary = "Get organization-managed permission"
+												r.operationID = "GetOrganizationPermission"
+												r.pathPattern = "/api/v1/organizations/{org_code}/permissions/{permission_id}"
+												r.args = args
+												r.count = 2
+												return r, true
+											case "PATCH":
+												r.name = UpdateOrganizationPermissionOperation
+												r.summary = "Update organization-managed permission"
+												r.operationID = "UpdateOrganizationPermission"
+												r.pathPattern = "/api/v1/organizations/{org_code}/permissions/{permission_id}"
+												r.args = args
+												r.count = 2
+												return r, true
+											default:
+												return
+											}
+										}
+
 									}
 
 								case 'r': // Prefix: "roperties"
@@ -5997,25 +6730,35 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 
 								}
 
-							case 'r': // Prefix: "roles/"
+							case 'r': // Prefix: "roles"
 
-								if l := len("roles/"); len(elem) >= l && elem[0:l] == "roles/" {
+								if l := len("roles"); len(elem) >= l && elem[0:l] == "roles" {
 									elem = elem[l:]
 								} else {
 									break
 								}
 
-								// Param: "role_id"
-								// Match until "/"
-								idx := strings.IndexByte(elem, '/')
-								if idx < 0 {
-									idx = len(elem)
-								}
-								args[1] = elem[:idx]
-								elem = elem[idx:]
-
 								if len(elem) == 0 {
-									break
+									switch method {
+									case "GET":
+										r.name = GetOrganizationRolesOperation
+										r.summary = "List organization-managed roles"
+										r.operationID = "GetOrganizationRoles"
+										r.pathPattern = "/api/v1/organizations/{org_code}/roles"
+										r.args = args
+										r.count = 1
+										return r, true
+									case "POST":
+										r.name = CreateOrganizationRoleOperation
+										r.summary = "Create organization-managed role"
+										r.operationID = "CreateOrganizationRole"
+										r.pathPattern = "/api/v1/organizations/{org_code}/roles"
+										r.args = args
+										r.count = 1
+										return r, true
+									default:
+										return
+									}
 								}
 								switch elem[0] {
 								case '/': // Prefix: "/"
@@ -6026,60 +6769,61 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										break
 									}
 
+									// Param: "role_id"
+									// Match until "/"
+									idx := strings.IndexByte(elem, '/')
+									if idx < 0 {
+										idx = len(elem)
+									}
+									args[1] = elem[:idx]
+									elem = elem[idx:]
+
 									if len(elem) == 0 {
-										break
+										switch method {
+										case "DELETE":
+											r.name = DeleteOrganizationRoleOperation
+											r.summary = "Delete organization-managed role"
+											r.operationID = "DeleteOrganizationRole"
+											r.pathPattern = "/api/v1/organizations/{org_code}/roles/{role_id}"
+											r.args = args
+											r.count = 2
+											return r, true
+										case "GET":
+											r.name = GetOrganizationRoleOperation
+											r.summary = "Get organization-managed role"
+											r.operationID = "GetOrganizationRole"
+											r.pathPattern = "/api/v1/organizations/{org_code}/roles/{role_id}"
+											r.args = args
+											r.count = 2
+											return r, true
+										case "PATCH":
+											r.name = UpdateOrganizationRoleOperation
+											r.summary = "Update organization-managed role"
+											r.operationID = "UpdateOrganizationRole"
+											r.pathPattern = "/api/v1/organizations/{org_code}/roles/{role_id}"
+											r.args = args
+											r.count = 2
+											return r, true
+										default:
+											return
+										}
 									}
 									switch elem[0] {
-									case 'a': // Prefix: "active_users/count"
+									case '/': // Prefix: "/"
 
-										if l := len("active_users/count"); len(elem) >= l && elem[0:l] == "active_users/count" {
+										if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 											elem = elem[l:]
 										} else {
 											break
 										}
 
 										if len(elem) == 0 {
-											// Leaf node.
-											switch method {
-											case "GET":
-												r.name = GetOrganizationRoleActiveUsersCountOperation
-												r.summary = "Get organization role active users count"
-												r.operationID = "GetOrganizationRoleActiveUsersCount"
-												r.pathPattern = "/api/v1/organizations/{org_code}/roles/{role_id}/active_users/count"
-												r.args = args
-												r.count = 2
-												return r, true
-											default:
-												return
-											}
-										}
-
-									case 'u': // Prefix: "users"
-
-										if l := len("users"); len(elem) >= l && elem[0:l] == "users" {
-											elem = elem[l:]
-										} else {
 											break
-										}
-
-										if len(elem) == 0 {
-											switch method {
-											case "GET":
-												r.name = GetOrganizationRoleUsersOperation
-												r.summary = "List organization role users"
-												r.operationID = "GetOrganizationRoleUsers"
-												r.pathPattern = "/api/v1/organizations/{org_code}/roles/{role_id}/users"
-												r.args = args
-												r.count = 2
-												return r, true
-											default:
-												return
-											}
 										}
 										switch elem[0] {
-										case '/': // Prefix: "/count"
+										case 'a': // Prefix: "active_users/count"
 
-											if l := len("/count"); len(elem) >= l && elem[0:l] == "/count" {
+											if l := len("active_users/count"); len(elem) >= l && elem[0:l] == "active_users/count" {
 												elem = elem[l:]
 											} else {
 												break
@@ -6089,16 +6833,65 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												// Leaf node.
 												switch method {
 												case "GET":
-													r.name = GetOrganizationRoleUsersCountOperation
-													r.summary = "Count organization role users"
-													r.operationID = "GetOrganizationRoleUsersCount"
-													r.pathPattern = "/api/v1/organizations/{org_code}/roles/{role_id}/users/count"
+													r.name = GetOrganizationRoleActiveUsersCountOperation
+													r.summary = "Get organization role active users count"
+													r.operationID = "GetOrganizationRoleActiveUsersCount"
+													r.pathPattern = "/api/v1/organizations/{org_code}/roles/{role_id}/active_users/count"
 													r.args = args
 													r.count = 2
 													return r, true
 												default:
 													return
 												}
+											}
+
+										case 'u': // Prefix: "users"
+
+											if l := len("users"); len(elem) >= l && elem[0:l] == "users" {
+												elem = elem[l:]
+											} else {
+												break
+											}
+
+											if len(elem) == 0 {
+												switch method {
+												case "GET":
+													r.name = GetOrganizationRoleUsersOperation
+													r.summary = "List organization role users"
+													r.operationID = "GetOrganizationRoleUsers"
+													r.pathPattern = "/api/v1/organizations/{org_code}/roles/{role_id}/users"
+													r.args = args
+													r.count = 2
+													return r, true
+												default:
+													return
+												}
+											}
+											switch elem[0] {
+											case '/': // Prefix: "/count"
+
+												if l := len("/count"); len(elem) >= l && elem[0:l] == "/count" {
+													elem = elem[l:]
+												} else {
+													break
+												}
+
+												if len(elem) == 0 {
+													// Leaf node.
+													switch method {
+													case "GET":
+														r.name = GetOrganizationRoleUsersCountOperation
+														r.summary = "Count organization role users"
+														r.operationID = "GetOrganizationRoleUsersCount"
+														r.pathPattern = "/api/v1/organizations/{org_code}/roles/{role_id}/users/count"
+														r.args = args
+														r.count = 2
+														return r, true
+													default:
+														return
+													}
+												}
+
 											}
 
 										}

@@ -32,6 +32,76 @@ func (s AddOrganizationLogoType) Validate() error {
 	}
 }
 
+func (s *ApplicationNativeApp) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Platform.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "platform",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.AttestationRequirement.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "attestation_requirement",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s ApplicationNativeAppAttestationRequirement) Validate() error {
+	switch s {
+	case "off":
+		return nil
+	case "required":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ApplicationNativeAppPlatform) Validate() error {
+	switch s {
+	case "android":
+		return nil
+	case "ios":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *CreateApiKeyReq) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -86,6 +156,99 @@ func (s CreateApiKeyReqType) Validate() error {
 	}
 }
 
+func (s *CreateApplicationNativeAppCreated) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.NativeApp.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "native_app",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *CreateApplicationNativeAppReq) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Platform.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "platform",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.AttestationRequirement.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "attestation_requirement",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CreateApplicationNativeAppReqAttestationRequirement) Validate() error {
+	switch s {
+	case "off":
+		return nil
+	case "required":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s CreateApplicationNativeAppReqPlatform) Validate() error {
+	switch s {
+	case "android":
+		return nil
+	case "ios":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *CreateApplicationReq) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -118,6 +281,8 @@ func (s CreateApplicationReqType) Validate() error {
 	case "m2m":
 		return nil
 	case "device":
+		return nil
+	case "dcr_application":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -211,7 +376,10 @@ func (s *CreateConnectionReq) Validate() error {
 func (s CreateConnectionReqOptions) Validate() error {
 	switch s.Type {
 	case CreateConnectionReqOptions0CreateConnectionReqOptions:
-		return nil // no validation needed
+		if err := s.CreateConnectionReqOptions0.Validate(); err != nil {
+			return err
+		}
+		return nil
 	case CreateConnectionReqOptions1CreateConnectionReqOptions:
 		if err := s.CreateConnectionReqOptions1.Validate(); err != nil {
 			return err
@@ -222,8 +390,56 @@ func (s CreateConnectionReqOptions) Validate() error {
 			return err
 		}
 		return nil
+	case CreateConnectionReqOptions3CreateConnectionReqOptions:
+		if err := s.CreateConnectionReqOptions3.Validate(); err != nil {
+			return err
+		}
+		return nil
 	default:
 		return errors.Errorf("invalid type %q", s.Type)
+	}
+}
+
+func (s *CreateConnectionReqOptions0) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.TrustMode.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "trust_mode",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CreateConnectionReqOptions0TrustMode) Validate() error {
+	switch s {
+	case "none":
+		return nil
+	case "validate":
+		return nil
+	case "trust":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
 	}
 }
 
@@ -251,6 +467,24 @@ func (s *CreateConnectionReqOptions1) Validate() error {
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if value, ok := s.TrustMode.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "trust_mode",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -264,6 +498,19 @@ func (s CreateConnectionReqOptions1SSOButtonDisplay) Validate() error {
 	case "show":
 		return nil
 	case "hide":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s CreateConnectionReqOptions1TrustMode) Validate() error {
+	switch s {
+	case "none":
+		return nil
+	case "validate":
+		return nil
+	case "trust":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -348,6 +595,24 @@ func (s *CreateConnectionReqOptions2) Validate() error {
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if value, ok := s.TrustMode.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "trust_mode",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -404,6 +669,93 @@ func (s CreateConnectionReqOptions2SignRequestAlgorithm) Validate() error {
 	}
 }
 
+func (s CreateConnectionReqOptions2TrustMode) Validate() error {
+	switch s {
+	case "none":
+		return nil
+	case "validate":
+		return nil
+	case "trust":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *CreateConnectionReqOptions3) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.SSOButtonDisplay.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "sso_button_display",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.TrustMode.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "trust_mode",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CreateConnectionReqOptions3SSOButtonDisplay) Validate() error {
+	switch s {
+	case "auto":
+		return nil
+	case "show":
+		return nil
+	case "hide":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s CreateConnectionReqOptions3TrustMode) Validate() error {
+	switch s {
+	case "none":
+		return nil
+	case "validate":
+		return nil
+	case "trust":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s CreateConnectionReqStrategy) Validate() error {
 	switch s {
 	case "oauth2:apple":
@@ -449,6 +801,8 @@ func (s CreateConnectionReqStrategy) Validate() error {
 	case "saml:google":
 		return nil
 	case "wsfed:azure_ad":
+		return nil
+	case "oidc:custom":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -642,6 +996,47 @@ func (s CreateMeterUsageRecordReqMeterTypeCode) Validate() error {
 	case "absolute":
 		return nil
 	case "delta":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *CreateMeterUsageRecordResponse) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.ExpirationPolicyCode.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "expiration_policy_code",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CreateMeterUsageRecordResponseExpirationPolicyCode) Validate() error {
+	switch s {
+	case "none":
+		return nil
+	case "end_of_current_billing_cycle":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -860,6 +1255,8 @@ func (s CreatePropertyReqType) Validate() error {
 		return nil
 	case "multi_line_text":
 		return nil
+	case "boolean":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -1015,6 +1412,19 @@ func (s *CreateWebHookReq) Validate() error {
 	return nil
 }
 
+func (s DeleteBillingAgreementCancelAt) Validate() error {
+	switch s {
+	case "immediately":
+		return nil
+	case "min_period_end":
+		return nil
+	case "max_period_end":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s DeleteLogoType) Validate() error {
 	switch s {
 	case "dark":
@@ -1082,6 +1492,83 @@ func (s DirectoryStatus) Validate() error {
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
+}
+
+func (s *DirectoryWithSecretToken) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Status.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "status",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s DirectoryWithSecretTokenStatus) Validate() error {
+	switch s {
+	case "Pending":
+		return nil
+	case "Validating":
+		return nil
+	case "Active":
+		return nil
+	case "Inactive":
+		return nil
+	case "Error":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *GetAPIApplicationScopesResponse) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Scopes.Get(); ok {
+			if err := func() error {
+				if value == nil {
+					return errors.New("nil is invalid value")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "scopes",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
 }
 
 func (s *GetAPIResponse) Validate() error {
@@ -1229,6 +1716,102 @@ func (s GetApiKeysStatus) Validate() error {
 	}
 }
 
+func (s *GetApplicationNativeAppsOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.NativeSignIn.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "native_sign_in",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		var failures []validate.FieldError
+		for i, elem := range s.NativeApps {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "native_apps",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *GetApplicationNativeAppsOKNativeSignIn) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.PasskeyRequirement.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "passkey_requirement",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s GetApplicationNativeAppsOKNativeSignInPasskeyRequirement) Validate() error {
+	switch s {
+	case "any":
+		return nil
+	case "device_bound":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *GetApplicationResponse) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -1299,6 +1882,8 @@ func (s GetApplicationResponseApplicationType) Validate() error {
 		return nil
 	case "device":
 		return nil
+	case "dcr_application":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -1318,6 +1903,293 @@ func (s GetApplicationsSort) Validate() error {
 func (s GetBillingEntitlementsExpand) Validate() error {
 	switch s {
 	case "plans":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *GetBillingMeterUsageResponse) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.ExpirationPolicyCode.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "expiration_policy_code",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		var failures []validate.FieldError
+		for i, elem := range s.MeterUsages {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "meter_usages",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s GetBillingMeterUsageResponseExpirationPolicyCode) Validate() error {
+	switch s {
+	case "none":
+		return nil
+	case "end_of_current_billing_cycle":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *GetBillingMeterUsageResponseMeterUsagesItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.MeterTypeCode.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "meter_type_code",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s GetBillingMeterUsageResponseMeterUsagesItemMeterTypeCode) Validate() error {
+	switch s {
+	case "absolute":
+		return nil
+	case "delta":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *GetBillingOneTimePurchasesResponse) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		var failures []validate.FieldError
+		for i, elem := range s.OneTimePurchases {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "one_time_purchases",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		var failures []validate.FieldError
+		for i, elem := range s.FeatureTotals {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "feature_totals",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *GetBillingOneTimePurchasesResponseFeatureTotalsItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Amount.Get(); ok {
+			if err := func() error {
+				if err := (validate.Float{}).Validate(float64(value)); err != nil {
+					return errors.Wrap(err, "float")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "amount",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.ExpirationPolicyCode.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "expiration_policy_code",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s GetBillingOneTimePurchasesResponseFeatureTotalsItemExpirationPolicyCode) Validate() error {
+	switch s {
+	case "none":
+		return nil
+	case "end_of_current_billing_cycle":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *GetBillingOneTimePurchasesResponseOneTimePurchasesItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Amount.Get(); ok {
+			if err := func() error {
+				if err := (validate.Float{}).Validate(float64(value)); err != nil {
+					return errors.Wrap(err, "float")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "amount",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.ExpirationPolicyCode.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "expiration_policy_code",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s GetBillingOneTimePurchasesResponseOneTimePurchasesItemExpirationPolicyCode) Validate() error {
+	switch s {
+	case "none":
+		return nil
+	case "end_of_current_billing_cycle":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -1715,6 +2587,56 @@ func (s GetOrganizationInvitesSort) Validate() error {
 	}
 }
 
+func (s *GetOrganizationMFAOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		var failures []validate.FieldError
+		for i, elem := range s.EnabledFactors {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "enabled_factors",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s GetOrganizationMFAOKEnabledFactorsItem) Validate() error {
+	switch s {
+	case "mfa:email":
+		return nil
+	case "mfa:sms":
+		return nil
+	case "mfa:authenticator_app":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *GetOrganizationPasskeyOK) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -1789,6 +2711,21 @@ func (s GetOrganizationPasskeyOKPolicy) Validate() error {
 	}
 }
 
+func (s GetOrganizationPermissionsSort) Validate() error {
+	switch s {
+	case "name_asc":
+		return nil
+	case "name_desc":
+		return nil
+	case "key_asc":
+		return nil
+	case "key_desc":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *GetOrganizationResponse) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -1857,6 +2794,21 @@ func (s GetOrganizationResponseThemeCode) Validate() error {
 	case "dark":
 		return nil
 	case "user_preference":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s GetOrganizationRolesSort) Validate() error {
+	switch s {
+	case "name_asc":
+		return nil
+	case "name_desc":
+		return nil
+	case "key_asc":
+		return nil
+	case "key_desc":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -2072,7 +3024,10 @@ func (s *ReplaceConnectionReq) Validate() error {
 func (s ReplaceConnectionReqOptions) Validate() error {
 	switch s.Type {
 	case ReplaceConnectionReqOptions0ReplaceConnectionReqOptions:
-		return nil // no validation needed
+		if err := s.ReplaceConnectionReqOptions0.Validate(); err != nil {
+			return err
+		}
+		return nil
 	case ReplaceConnectionReqOptions1ReplaceConnectionReqOptions:
 		if err := s.ReplaceConnectionReqOptions1.Validate(); err != nil {
 			return err
@@ -2083,8 +3038,56 @@ func (s ReplaceConnectionReqOptions) Validate() error {
 			return err
 		}
 		return nil
+	case ReplaceConnectionReqOptions3ReplaceConnectionReqOptions:
+		if err := s.ReplaceConnectionReqOptions3.Validate(); err != nil {
+			return err
+		}
+		return nil
 	default:
 		return errors.Errorf("invalid type %q", s.Type)
+	}
+}
+
+func (s *ReplaceConnectionReqOptions0) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.TrustMode.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "trust_mode",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s ReplaceConnectionReqOptions0TrustMode) Validate() error {
+	switch s {
+	case "none":
+		return nil
+	case "validate":
+		return nil
+	case "trust":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
 	}
 }
 
@@ -2112,6 +3115,24 @@ func (s *ReplaceConnectionReqOptions1) Validate() error {
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if value, ok := s.TrustMode.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "trust_mode",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -2125,6 +3146,19 @@ func (s ReplaceConnectionReqOptions1SSOButtonDisplay) Validate() error {
 	case "show":
 		return nil
 	case "hide":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ReplaceConnectionReqOptions1TrustMode) Validate() error {
+	switch s {
+	case "none":
+		return nil
+	case "validate":
+		return nil
+	case "trust":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -2209,6 +3243,24 @@ func (s *ReplaceConnectionReqOptions2) Validate() error {
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if value, ok := s.TrustMode.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "trust_mode",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -2259,6 +3311,93 @@ func (s ReplaceConnectionReqOptions2SignRequestAlgorithm) Validate() error {
 	case "RSA-SHA256":
 		return nil
 	case "RSA-SHA1":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ReplaceConnectionReqOptions2TrustMode) Validate() error {
+	switch s {
+	case "none":
+		return nil
+	case "validate":
+		return nil
+	case "trust":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *ReplaceConnectionReqOptions3) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.SSOButtonDisplay.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "sso_button_display",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.TrustMode.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "trust_mode",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s ReplaceConnectionReqOptions3SSOButtonDisplay) Validate() error {
+	switch s {
+	case "auto":
+		return nil
+	case "show":
+		return nil
+	case "hide":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ReplaceConnectionReqOptions3TrustMode) Validate() error {
+	switch s {
+	case "none":
+		return nil
+	case "validate":
+		return nil
+	case "trust":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -2395,6 +3534,36 @@ func (s ReplaceOrganizationMFAReqEnabledFactorsItem) Validate() error {
 	}
 }
 
+func (s *RotateDirectorySecretResponse) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Directory.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "directory",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
 func (s SearchUsersProperties) Validate() error {
 	var failures []validate.FieldError
 	for key, elem := range s {
@@ -2522,6 +3691,118 @@ func (s *UpdateAPIApplicationsReq) Validate() error {
 	return nil
 }
 
+func (s *UpdateApplicationNativeAppOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.NativeApp.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "native_app",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *UpdateApplicationNativeAppReq) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.AttestationRequirement.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "attestation_requirement",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s UpdateApplicationNativeAppReqAttestationRequirement) Validate() error {
+	switch s {
+	case "off":
+		return nil
+	case "required":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *UpdateApplicationNativeSignInReq) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.PasskeyRequirement.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "passkey_requirement",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s UpdateApplicationNativeSignInReqPasskeyRequirement) Validate() error {
+	switch s {
+	case "any":
+		return nil
+	case "device_bound":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *UpdateConnectionReq) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -2555,7 +3836,10 @@ func (s *UpdateConnectionReq) Validate() error {
 func (s UpdateConnectionReqOptions) Validate() error {
 	switch s.Type {
 	case UpdateConnectionReqOptions0UpdateConnectionReqOptions:
-		return nil // no validation needed
+		if err := s.UpdateConnectionReqOptions0.Validate(); err != nil {
+			return err
+		}
+		return nil
 	case UpdateConnectionReqOptions1UpdateConnectionReqOptions:
 		if err := s.UpdateConnectionReqOptions1.Validate(); err != nil {
 			return err
@@ -2566,8 +3850,56 @@ func (s UpdateConnectionReqOptions) Validate() error {
 			return err
 		}
 		return nil
+	case UpdateConnectionReqOptions3UpdateConnectionReqOptions:
+		if err := s.UpdateConnectionReqOptions3.Validate(); err != nil {
+			return err
+		}
+		return nil
 	default:
 		return errors.Errorf("invalid type %q", s.Type)
+	}
+}
+
+func (s *UpdateConnectionReqOptions0) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.TrustMode.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "trust_mode",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s UpdateConnectionReqOptions0TrustMode) Validate() error {
+	switch s {
+	case "none":
+		return nil
+	case "validate":
+		return nil
+	case "trust":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
 	}
 }
 
@@ -2595,6 +3927,24 @@ func (s *UpdateConnectionReqOptions1) Validate() error {
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if value, ok := s.TrustMode.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "trust_mode",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -2608,6 +3958,19 @@ func (s UpdateConnectionReqOptions1SSOButtonDisplay) Validate() error {
 	case "show":
 		return nil
 	case "hide":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s UpdateConnectionReqOptions1TrustMode) Validate() error {
+	switch s {
+	case "none":
+		return nil
+	case "validate":
+		return nil
+	case "trust":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -2692,6 +4055,24 @@ func (s *UpdateConnectionReqOptions2) Validate() error {
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if value, ok := s.TrustMode.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "trust_mode",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -2742,6 +4123,93 @@ func (s UpdateConnectionReqOptions2SignRequestAlgorithm) Validate() error {
 	case "RSA-SHA256":
 		return nil
 	case "RSA-SHA1":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s UpdateConnectionReqOptions2TrustMode) Validate() error {
+	switch s {
+	case "none":
+		return nil
+	case "validate":
+		return nil
+	case "trust":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *UpdateConnectionReqOptions3) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.SSOButtonDisplay.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "sso_button_display",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.TrustMode.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "trust_mode",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s UpdateConnectionReqOptions3SSOButtonDisplay) Validate() error {
+	switch s {
+	case "auto":
+		return nil
+	case "show":
+		return nil
+	case "hide":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s UpdateConnectionReqOptions3TrustMode) Validate() error {
+	switch s {
+	case "none":
+		return nil
+	case "validate":
+		return nil
+	case "trust":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
