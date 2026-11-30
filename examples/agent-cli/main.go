@@ -100,15 +100,20 @@ func main() {
 }
 
 // checkInitializeResponse requires a complete JSON-RPC response to the initialize request
-// (id 1) with a result. A failed initialize can still come back as 200 with an error.
+// (id 1) with an MCP InitializeResult. A failed initialize can still come back as 200 with an
+// error.
 func checkInitializeResponse(body []byte) error {
 	var msg struct {
-		ID     json.RawMessage `json:"id"`
-		Result json.RawMessage `json:"result"`
-		Error  json.RawMessage `json:"error"`
+		JSONRPC string          `json:"jsonrpc"`
+		ID      json.RawMessage `json:"id"`
+		Result  json.RawMessage `json:"result"`
+		Error   json.RawMessage `json:"error"`
 	}
 	if err := json.Unmarshal(body, &msg); err != nil {
 		return fmt.Errorf("invalid initialize response: %w", err)
+	}
+	if msg.JSONRPC != "2.0" {
+		return fmt.Errorf("initialize response has jsonrpc %q, want \"2.0\"", msg.JSONRPC)
 	}
 	if string(msg.ID) != "1" {
 		return fmt.Errorf("initialize response has id %s, want 1", msg.ID)
@@ -118,6 +123,20 @@ func checkInitializeResponse(body []byte) error {
 	}
 	if len(msg.Result) == 0 || string(msg.Result) == "null" {
 		return fmt.Errorf("initialize response has neither result nor error")
+	}
+	var result struct {
+		ProtocolVersion string    `json:"protocolVersion"`
+		Capabilities    *struct{} `json:"capabilities"`
+		ServerInfo      struct {
+			Name    string `json:"name"`
+			Version string `json:"version"`
+		} `json:"serverInfo"`
+	}
+	if err := json.Unmarshal(msg.Result, &result); err != nil {
+		return fmt.Errorf("invalid initialize result: %w", err)
+	}
+	if result.ProtocolVersion == "" || result.Capabilities == nil || result.ServerInfo.Name == "" || result.ServerInfo.Version == "" {
+		return fmt.Errorf("initialize result needs protocolVersion, capabilities, and serverInfo with a name and version")
 	}
 	return nil
 }
@@ -143,10 +162,12 @@ func readResponse(resp *http.Response) ([]byte, error) {
 		// A blank line ends the event.
 		event := strings.Join(data, "\n")
 		data = nil
+		// The server can send its own requests first, and their IDs may also be 1.
 		var msg struct {
-			ID json.RawMessage `json:"id"`
+			ID     json.RawMessage `json:"id"`
+			Method string          `json:"method"`
 		}
-		if json.Unmarshal([]byte(event), &msg) == nil && string(msg.ID) == "1" {
+		if json.Unmarshal([]byte(event), &msg) == nil && string(msg.ID) == "1" && msg.Method == "" {
 			return []byte(event), nil
 		}
 	}

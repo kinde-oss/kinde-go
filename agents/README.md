@@ -78,7 +78,7 @@ resp, err := client.Do(req)                       // adds the bearer token, refr
 err = client.Disconnect(ctx, false)               // revokes and clears tokens
 ```
 
-The client picks its identity in this order: CIMD (when the server advertises `client_id_metadata_document_supported`), a pre-registered `ClientID`, then dynamic client registration. It always uses PKCE (S256), never sends `openid`, and signs in through a loopback redirect on `127.0.0.1`. With DCR, set a fixed-port `RedirectURI` (for example `http://127.0.0.1:53682/callback`) so the registration can be reused.
+The client picks its identity in this order: CIMD (when the server advertises `client_id_metadata_document_supported`), a pre-registered `ClientID` (set `ClientAuthMethod` if its server needs `client_secret_basic`), then dynamic client registration. It always uses PKCE (S256), never sends `openid`, and signs in through a loopback redirect on `127.0.0.1`. With DCR, set a fixed-port `RedirectURI` (for example `http://127.0.0.1:53682/callback`) so the registration can be reused.
 
 Tokens and registrations go to `Storage`. The default is in memory; `frameworks/cli.NewCliSession` stores them in the OS keychain. See [examples/agent-cli](../examples/agent-cli).
 

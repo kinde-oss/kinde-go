@@ -1,6 +1,7 @@
 package agents
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -464,6 +465,32 @@ func TestAgentClientIdentity(t *testing.T) {
 		})
 	})
 
+	t.Run("pre-registered client with client_secret_basic", func(t *testing.T) {
+		f := newFakeServer(t)
+		client := f.newClient(t, AgentClientConfig{ClientID: "pre", ClientSecret: "pre-secret", ClientAuthMethod: "client_secret_basic"})
+		require.NoError(t, client.Connect(t.Context()))
+		_, _, err := client.refreshAfter(t.Context(), client.generation)
+		require.NoError(t, err)
+		f.locked(func() {
+			require.Len(t, f.tokenForms, 2)
+			for i, form := range f.tokenForms {
+				assert.Equal(t, "Basic "+base64.StdEncoding.EncodeToString([]byte("pre:pre-secret")), f.tokenBasicAuth[i])
+				assert.False(t, form.Has("client_secret"))
+			}
+		})
+	})
+
+	t.Run("invalid client auth method", func(t *testing.T) {
+		for _, cfg := range []AgentClientConfig{
+			{ClientID: "pre", ClientSecret: "pre-secret", ClientAuthMethod: "private_key_jwt"},
+			{ClientID: "pre", ClientAuthMethod: "client_secret_basic"},
+		} {
+			cfg.ResourceURL = testResourceURL
+			_, err := NewKindeAgentClient(cfg)
+			assert.ErrorContains(t, err, "client auth method")
+		}
+	})
+
 	t.Run("neither CIMD nor registration", func(t *testing.T) {
 		f := newFakeServer(t)
 		f.metadata["client_id_metadata_document_supported"] = false
@@ -496,6 +523,15 @@ func httptestRequest(t *testing.T, target string) *http.Request {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, target, strings.NewReader(`{"jsonrpc":"2.0"}`))
 	require.NoError(t, err)
+	return req
+}
+
+// streamingRequest has a body without GetBody, so it can't be resent.
+func streamingRequest(t *testing.T, target string) *http.Request {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, target, io.NopCloser(strings.NewReader("data")))
+	require.NoError(t, err)
+	require.Nil(t, req.GetBody)
 	return req
 }
 
@@ -660,22 +696,31 @@ func TestAgentClientTokens(t *testing.T) {
 		assert.Equal(t, http.StatusOK, resp.StatusCode)
 	})
 
-	t.Run("an omitted scope keeps the requested one, then the previous one on refresh", func(t *testing.T) {
+	t.Run("a scope omitted at login is the requested one", func(t *testing.T) {
 		f := newFakeServer(t)
 		f.omitScope = true
 		client := f.newClient(t, AgentClientConfig{ClientMetadataURL: testCIMDURL, Scopes: []string{"offline", "profile"}})
 		require.NoError(t, client.Connect(t.Context()))
 		info, _ := client.TokenInfo()
 		assert.Equal(t, []string{"offline", "profile"}, info.Scopes)
-		f.locked(func() { f.validTokens = map[string]bool{} })
+	})
+
+	t.Run("a scope omitted on refresh is the previously granted one, not the requested one", func(t *testing.T) {
+		f := newFakeServer(t)
+		client := f.newClient(t, AgentClientConfig{ClientMetadataURL: testCIMDURL, Scopes: []string{"offline", "profile"}})
+		require.NoError(t, client.Connect(t.Context()))
+		f.locked(func() {
+			f.omitScope = true
+			f.validTokens = map[string]bool{}
+		})
 		resp, err := client.Do(httptestRequest(t, f.resourceURL()))
 		require.NoError(t, err)
 		resp.Body.Close()
-		info, _ = client.TokenInfo()
-		assert.Equal(t, []string{"offline", "profile"}, info.Scopes)
+		info, _ := client.TokenInfo()
+		assert.Equal(t, []string{"offline"}, info.Scopes)
 	})
 
-	t.Run("a rotated refresh token is kept in memory when storing it fails", func(t *testing.T) {
+	t.Run("a rotated refresh token is kept when storing it fails, and Connect stores it later", func(t *testing.T) {
 		f := newFakeServer(t)
 		f.rotateRefresh = true
 		storage := &failingSetStorage{Storage: NewMemoryStorage()}
@@ -686,6 +731,201 @@ func TestAgentClientTokens(t *testing.T) {
 		_, err := client.Do(httptestRequest(t, f.resourceURL()))
 		assert.ErrorContains(t, err, "failed to store tokens")
 		assert.Equal(t, "rt-rotated-1", client.tokens.RefreshToken)
+		assert.ErrorContains(t, client.Connect(t.Context()), "failed to store tokens")
+
+		storage.fail.Store(false)
+		require.NoError(t, client.Connect(t.Context()))
+		restarted := f.newClient(t, AgentClientConfig{ClientMetadataURL: testCIMDURL, Storage: storage})
+		require.NoError(t, restarted.Connect(t.Context()))
+		assert.Equal(t, "rt-rotated-1", restarted.tokens.RefreshToken)
+		f.locked(func() { assert.Len(t, f.authorizations, 1) })
+	})
+
+	t.Run("rejected tokens that can't be deleted are not reused", func(t *testing.T) {
+		f := newFakeServer(t)
+		storage := &failingDeleteStorage{Storage: NewMemoryStorage()}
+		client := f.newClient(t, AgentClientConfig{ClientMetadataURL: testCIMDURL, Storage: storage})
+		require.NoError(t, client.Connect(t.Context()))
+		f.locked(func() { f.rejectAll = true })
+		resp, err := client.Do(httptestRequest(t, f.resourceURL()))
+		require.NoError(t, err)
+		resp.Body.Close()
+		f.locked(func() { f.rejectAll = false })
+		require.NoError(t, client.Connect(t.Context()))
+		f.locked(func() { assert.Len(t, f.authorizations, 2) })
+
+		restarted := f.newClient(t, AgentClientConfig{ClientMetadataURL: testCIMDURL, Storage: storage})
+		require.NoError(t, restarted.Connect(t.Context()))
+		assert.Equal(t, client.tokens.AccessToken, restarted.tokens.AccessToken, "the new sign-in replaced them")
+	})
+
+	t.Run("invalid_grant reports tokens that can't be deleted and doesn't reuse them", func(t *testing.T) {
+		f := newFakeServer(t)
+		storage := &failingDeleteStorage{Storage: NewMemoryStorage()}
+		client := f.newClient(t, AgentClientConfig{ClientMetadataURL: testCIMDURL, Storage: storage})
+		require.NoError(t, client.Connect(t.Context()))
+		f.locked(func() {
+			f.validTokens = map[string]bool{}
+			f.tokenErrors = []string{"invalid_grant"}
+		})
+		_, err := client.Do(httptestRequest(t, f.resourceURL()))
+		assert.ErrorIs(t, err, ErrLoginRequired)
+		assert.ErrorContains(t, err, "failed to clear stored tokens")
+		require.NoError(t, client.Connect(t.Context()))
+		f.locked(func() { assert.Len(t, f.authorizations, 2) })
+	})
+
+	t.Run("a late 401 for the previous issuer leaves the new issuer's tokens alone", func(t *testing.T) {
+		f := newFakeServer(t)
+		f.noRefreshToken = true
+		storage := NewMemoryStorage()
+		cfg := AgentClientConfig{ClientMetadataURL: testCIMDURL, Storage: storage}
+		client := f.newClient(t, cfg)
+		require.NoError(t, client.Connect(t.Context()))
+		rejected := client.generation
+
+		// The trailing slash makes it another issuer with the same metadata URL.
+		f.locked(func() {
+			f.issuer += "/"
+			f.metadata["issuer"] = f.issuer
+		})
+		other := f.newClient(t, cfg)
+		require.NoError(t, other.Connect(t.Context()))
+		later := time.Now().Add(metadataCacheTTL + time.Minute)
+		client.now = func() time.Time { return later }
+		client.mu.Lock()
+		err := client.ensureMetadataLocked(t.Context())
+		client.mu.Unlock()
+		require.NoError(t, err)
+
+		client.discardTokens(rejected)
+		_, err = storage.GetKey("kinde_agent_tokens_" + storageHash(f.issuer, f.resourceURL()))
+		require.NoError(t, err)
+		token, _, err := client.refreshAfter(t.Context(), rejected)
+		require.NoError(t, err, "the new issuer's token wasn't the rejected one")
+		assert.Equal(t, other.tokens.AccessToken, token)
+	})
+
+	t.Run("an expiring replacement is refreshed before the retry", func(t *testing.T) {
+		f := newFakeServer(t)
+		f.expiresIn = 30
+		client := f.newClient(t, AgentClientConfig{ClientMetadataURL: testCIMDURL})
+		require.NoError(t, client.Connect(t.Context()))
+		rejected := client.generation
+		replacement, _, err := client.refreshAfter(t.Context(), rejected)
+		require.NoError(t, err)
+		token, _, err := client.refreshAfter(t.Context(), rejected)
+		require.NoError(t, err)
+		assert.NotEqual(t, replacement, token)
+	})
+
+	t.Run("tokens are reused only while the discovered resource is the same", func(t *testing.T) {
+		f := newFakeServer(t)
+		storage := NewMemoryStorage()
+		cfg := AgentClientConfig{ClientMetadataURL: testCIMDURL, Storage: storage}
+		running := f.newClient(t, cfg)
+		require.NoError(t, running.Connect(t.Context()))
+		later := time.Now().Add(metadataCacheTTL + time.Minute)
+		running.now = func() time.Time { return later }
+		require.NoError(t, running.Connect(t.Context()))
+		f.locked(func() {
+			require.Len(t, f.authorizations, 1, "reused after re-discovery")
+			f.prmResource = f.server.URL + "/"
+		})
+
+		later = later.Add(metadataCacheTTL + time.Minute)
+		_, err := running.Do(httptestRequest(t, f.resourceURL()))
+		assert.ErrorIs(t, err, ErrLoginRequired, "in-memory tokens are dropped")
+		restarted := f.newClient(t, cfg)
+		require.NoError(t, restarted.Connect(t.Context()))
+		f.locked(func() {
+			require.Len(t, f.authorizations, 2, "stored tokens are not reused")
+			assert.Equal(t, f.prmResource, f.authorizations[1].Get("resource"))
+		})
+	})
+
+	t.Run("tokens keep the registration they were issued to", func(t *testing.T) {
+		f := newFakeServer(t)
+		storage := NewMemoryStorage()
+		require.NoError(t, f.newClient(t, AgentClientConfig{Storage: storage}).Connect(t.Context()))
+		second, err := NewKindeAgentClient(AgentClientConfig{ResourceURL: f.resourceURL() + "/tools", Storage: storage, OpenBrowser: f.browser})
+		require.NoError(t, err)
+		require.NoError(t, second.Connect(t.Context()))
+		f.locked(func() { require.Equal(t, 2, f.registrations, "the second login replaced the issuer's registration") })
+
+		first := f.newClient(t, AgentClientConfig{Storage: storage})
+		require.NoError(t, first.Connect(t.Context()))
+		f.locked(func() { assert.Len(t, f.authorizations, 2, "the first tokens are still usable") })
+		require.NoError(t, first.Disconnect(t.Context(), false))
+		f.locked(func() {
+			require.Len(t, f.revocations, 1)
+			assert.Equal(t, "dcr-client-1", f.revocations[0].Get("client_id"))
+			assert.Equal(t, "dcr-secret-1", f.revocations[0].Get("client_secret"))
+		})
+	})
+
+	t.Run("invalid_client for older tokens keeps the current registration", func(t *testing.T) {
+		f := newFakeServer(t)
+		storage := NewMemoryStorage()
+		first := f.newClient(t, AgentClientConfig{Storage: storage})
+		require.NoError(t, first.Connect(t.Context()))
+		second, err := NewKindeAgentClient(AgentClientConfig{ResourceURL: f.resourceURL() + "/tools", Storage: storage, OpenBrowser: f.browser})
+		require.NoError(t, err)
+		require.NoError(t, second.Connect(t.Context()))
+		f.locked(func() {
+			f.validTokens = map[string]bool{}
+			f.tokenErrors = []string{"invalid_client"}
+		})
+		_, err = first.Do(httptestRequest(t, f.resourceURL()))
+		assert.ErrorIs(t, err, ErrLoginRequired)
+		reg := second.loadRegistration()
+		require.NotNil(t, reg)
+		assert.Equal(t, "dcr-client-2", reg.ClientID)
+	})
+
+	t.Run("a 401 for a body that can't be resent refreshes for the next request", func(t *testing.T) {
+		f := newFakeServer(t)
+		client := f.newClient(t, AgentClientConfig{ClientMetadataURL: testCIMDURL})
+		require.NoError(t, client.Connect(t.Context()))
+		f.locked(func() { f.validTokens = map[string]bool{} })
+		for _, want := range []int{http.StatusUnauthorized, http.StatusOK} {
+			resp, err := client.Do(streamingRequest(t, f.resourceURL()))
+			require.NoError(t, err)
+			resp.Body.Close()
+			assert.Equal(t, want, resp.StatusCode)
+		}
+		f.locked(func() {
+			assert.Equal(t, 1, f.refreshCalls)
+			assert.Len(t, f.authorizations, 1, "no new sign-in")
+		})
+	})
+
+	t.Run("repeated 401s for bodies that can't be resent make Connect sign in again", func(t *testing.T) {
+		f := newFakeServer(t)
+		client := f.newClient(t, AgentClientConfig{ClientMetadataURL: testCIMDURL})
+		require.NoError(t, client.Connect(t.Context()))
+		f.locked(func() { f.rejectAll = true })
+		for range 2 {
+			resp, err := client.Do(streamingRequest(t, f.resourceURL()))
+			require.NoError(t, err)
+			resp.Body.Close()
+			assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+		}
+		require.NoError(t, client.Connect(t.Context()))
+		f.locked(func() {
+			assert.Equal(t, 1, f.refreshCalls)
+			assert.Len(t, f.authorizations, 2)
+		})
+	})
+
+	t.Run("Do accepts a request without a header map", func(t *testing.T) {
+		f := newFakeServer(t)
+		client := f.newClient(t, AgentClientConfig{ClientMetadataURL: testCIMDURL})
+		require.NoError(t, client.Connect(t.Context()))
+		resp, err := client.Do(&http.Request{Method: http.MethodGet, URL: client.resource})
+		require.NoError(t, err)
+		resp.Body.Close()
+		assert.Equal(t, http.StatusOK, resp.StatusCode)
 	})
 
 	t.Run("stored tokens requested with other scopes are not reused", func(t *testing.T) {
