@@ -59,7 +59,7 @@ func discoverProtectedResource(ctx context.Context, client *http.Client, resourc
 	if err != nil {
 		return nil, fmt.Errorf("failed to reach resource: %w", err)
 	}
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxResponseBytes))
+	// Only the status and headers are needed. Not drained: the body may be an open event stream.
 	resp.Body.Close()
 
 	var candidates []string

@@ -65,6 +65,7 @@ func parseChallenges(headers []string) []challenge {
 				if !p.consume(',') {
 					break
 				}
+				p.skip(" \t,") // list items may be empty
 			}
 			result = append(result, c)
 		}
@@ -72,11 +73,11 @@ func parseChallenges(headers []string) []challenge {
 	return result
 }
 
-// bearerParam returns a parameter of the first Bearer challenge in headers.
+// bearerParam returns a parameter of the first Bearer challenge in headers that has it.
 func bearerParam(headers []string, name string) string {
 	for _, c := range parseChallenges(headers) {
-		if c.scheme == "bearer" {
-			return c.params[name]
+		if value := c.params[name]; c.scheme == "bearer" && value != "" {
+			return value
 		}
 	}
 	return ""

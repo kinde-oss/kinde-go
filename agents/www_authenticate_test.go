@@ -56,6 +56,16 @@ func TestParseChallenges(t *testing.T) {
 		assert.Equal(t, "https://x/y", bearerParam(headers, "resource_metadata"))
 	})
 
+	t.Run("parameter in a later Bearer challenge", func(t *testing.T) {
+		headers := []string{`Bearer realm="gateway"`, `Bearer resource_metadata="https://x/y"`}
+		assert.Equal(t, "https://x/y", bearerParam(headers, "resource_metadata"))
+	})
+
+	t.Run("empty list items", func(t *testing.T) {
+		header := `Bearer error="x", , resource_metadata="https://x/y"`
+		assert.Equal(t, "https://x/y", bearerParam([]string{header}, "resource_metadata"))
+	})
+
 	t.Run("bare scheme and garbage don't loop or panic", func(t *testing.T) {
 		assert.Equal(t, "", bearerParam([]string{"Bearer"}, "resource_metadata"))
 		assert.NotPanics(t, func() { parseChallenges([]string{`="",,= "x`, `Bearer a="unterminated`}) })

@@ -3,6 +3,7 @@ package agents
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -44,4 +45,29 @@ func TestWithSecureRedirects(t *testing.T) {
 		resp.Body.Close()
 		assert.Equal(t, http.StatusFound, resp.StatusCode)
 	})
+}
+
+func TestSameOrigin(t *testing.T) {
+	t.Parallel()
+
+	for _, tt := range []struct {
+		a, b string
+		want bool
+	}{
+		{"https://api.example.com:443/mcp", "https://api.example.com/mcp", true},
+		{"http://localhost/mcp", "http://localhost:80/mcp", true},
+		{"https://[2001:db8::1]:443/mcp", "https://[2001:db8::1]/mcp", true},
+		{"HTTPS://API.example.com", "https://api.example.com:443", true},
+		{"https://api.example.com:8443", "https://api.example.com", false},
+		{"https://api.example.com:80", "https://api.example.com", false},
+		{"http://localhost:443", "https://localhost", false},
+		{"https://api.example.com", "https://evil.example.com", false},
+	} {
+		a, err := url.Parse(tt.a)
+		require.NoError(t, err)
+		b, err := url.Parse(tt.b)
+		require.NoError(t, err)
+		assert.Equal(t, tt.want, sameOrigin(a, b), "%s and %s", tt.a, tt.b)
+		assert.Equal(t, tt.want, sameOrigin(b, a), "%s and %s", tt.b, tt.a)
+	}
 }

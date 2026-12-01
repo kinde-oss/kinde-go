@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 )
 
@@ -48,7 +49,7 @@ func BuildClientMetadataDocument(opts ClientMetadataOptions) (*ClientMetadataDoc
 	if clientID.Path == "" || clientID.Path == "/" {
 		return nil, fmt.Errorf("client_id must have a path, e.g. https://%s/oauth/client-metadata.json", clientID.Host)
 	}
-	if clientID.User != nil || clientID.RawQuery != "" || clientID.Fragment != "" || strings.HasSuffix(opts.ClientID, "#") {
+	if clientID.User != nil || clientID.RawQuery != "" || clientID.ForceQuery || clientID.Fragment != "" || strings.HasSuffix(opts.ClientID, "#") {
 		return nil, fmt.Errorf("client_id must not contain userinfo, a query or a fragment")
 	}
 	if strings.TrimSpace(opts.ClientName) == "" {
@@ -66,9 +67,9 @@ func BuildClientMetadataDocument(opts ClientMetadataOptions) (*ClientMetadataDoc
 			return nil, fmt.Errorf("redirect URI %q must not contain userinfo or a fragment", raw)
 		}
 		sameHost := u.Scheme == "https" && strings.EqualFold(u.Hostname(), clientID.Hostname())
-		loopback := u.Scheme == "http" && isLoopbackHost(u.Hostname())
+		loopback := u.Scheme == "http" && slices.Contains([]string{"localhost", "127.0.0.1", "::1"}, strings.ToLower(u.Hostname()))
 		if !sameHost && !loopback {
-			return nil, fmt.Errorf("redirect URI %q would be dropped by Kinde: use https on %s or an http loopback URI", raw, clientID.Hostname())
+			return nil, fmt.Errorf("redirect URI %q would be dropped by Kinde: use https on %s, or http on localhost, 127.0.0.1 or [::1]", raw, clientID.Hostname())
 		}
 	}
 

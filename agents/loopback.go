@@ -54,8 +54,7 @@ func startLoopback(redirectURI string) (*loopbackServer, error) {
 	}
 
 	l := &loopbackServer{redirectURI: u.String(), listener: listener, result: make(chan url.Values, 1)}
-	mux := http.NewServeMux()
-	mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != path {
 			http.NotFound(w, r)
 			return
@@ -64,7 +63,7 @@ func startLoopback(redirectURI string) (*loopbackServer, error) {
 		_, _ = w.Write([]byte(callbackPage))
 		l.once.Do(func() { l.result <- r.URL.Query() })
 	})
-	l.server = &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	l.server = &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = l.server.Serve(listener) }()
 	return l, nil
 }

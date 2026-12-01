@@ -33,6 +33,7 @@ type fakeKinde struct {
 	key        *rsa.PrivateKey
 	jwksHits   atomic.Int32
 	jwksDown   atomic.Bool
+	jwksBroken atomic.Bool            // answers 200 with a body that isn't a JWKS
 	jwksMoved  atomic.Pointer[string] // where /.well-known/jwks redirects
 	mu         sync.Mutex
 	introspect func(w http.ResponseWriter, r *http.Request)
@@ -48,6 +49,10 @@ func newFakeKinde(t *testing.T) *fakeKinde {
 		f.jwksHits.Add(1)
 		if to := f.jwksMoved.Load(); to != nil && r.URL.Query().Get("moved") == "" {
 			http.Redirect(w, r, *to, http.StatusFound)
+			return
+		}
+		if f.jwksBroken.Load() {
+			_, _ = w.Write([]byte("<html>maintenance</html>"))
 			return
 		}
 		if f.jwksDown.Load() {
@@ -148,6 +153,12 @@ func TestNewKindeAgentAuth(t *testing.T) {
 		assert.Equal(t, []string{"/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-protected-resource"}, auth.ProtectedResourceMetadataPaths())
 	})
 
+	t.Run("lower-cases the domain's host", func(t *testing.T) {
+		auth, err := NewKindeAgentAuth(Config{Domain: "https://YourBiz.Kinde.com", ClientID: testAppID, ClientSecret: "s", ResourceURL: testResourceURL})
+		require.NoError(t, err)
+		assert.Equal(t, "https://yourbiz.kinde.com/oauth2/agents/"+testAppID, auth.Issuer())
+	})
+
 	t.Run("root resource serves only the root path", func(t *testing.T) {
 		auth, err := NewKindeAgentAuth(Config{Domain: "https://yourbiz.kinde.com", ClientID: testAppID, ClientSecret: "s", ResourceURL: "https://api.example.com/"})
 		require.NoError(t, err)
@@ -166,6 +177,19 @@ func TestNewKindeAgentAuth(t *testing.T) {
 			_, err := NewKindeAgentAuth(cfg)
 			assert.Error(t, err, name)
 		}
+	})
+
+	t.Run("introspection has a timeout even if the HTTP client has none", func(t *testing.T) {
+		client := &http.Client{}
+		auth, err := NewKindeAgentAuth(Config{Domain: f.server.URL, ClientID: testAppID, ClientSecret: "s", ResourceURL: testResourceURL, HTTPClient: client})
+		require.NoError(t, err)
+		assert.Equal(t, defaultHTTPTimeout, auth.introspectClient.Timeout)
+		assert.Zero(t, client.Timeout, "the caller's client isn't changed")
+
+		client.Timeout = time.Second
+		auth, err = NewKindeAgentAuth(Config{Domain: f.server.URL, ClientID: testAppID, ClientSecret: "s", ResourceURL: testResourceURL, HTTPClient: client})
+		require.NoError(t, err)
+		assert.Equal(t, time.Second, auth.introspectClient.Timeout)
 	})
 
 	t.Run("jwt verification needs no secret", func(t *testing.T) {
@@ -219,6 +243,7 @@ func TestMiddlewareIntrospection(t *testing.T) {
 		challenge := rec.Header().Get("WWW-Authenticate")
 		assert.Equal(t, `Bearer resource_metadata="https://api.example.com/.well-known/oauth-protected-resource/mcp"`, challenge)
 		assert.NotContains(t, challenge, "error=")
+		assert.Equal(t, "WWW-Authenticate", rec.Header().Get("Access-Control-Expose-Headers"))
 	})
 
 	t.Run("non-JWT bearer gets invalid_token without calling Kinde", func(t *testing.T) {
@@ -448,9 +473,20 @@ func TestMiddlewareJWT(t *testing.T) {
 	t.Run("JWKS unreachable gives 503, not 401", func(t *testing.T) {
 		f := newFakeKinde(t)
 		f.jwksDown.Store(true)
+		auth := jwtAuth(t, f)
+		// The first request refetches the JWKS; the next one is refused by the rate limiter.
+		for range 2 {
+			rec, _ := serve(auth, "Bearer "+f.sign(t, f.claims(), "kid-1"))
+			assert.Equal(t, http.StatusServiceUnavailable, rec.Code)
+			assert.Empty(t, rec.Header().Get("WWW-Authenticate"))
+		}
+	})
+
+	t.Run("an invalid JWKS response gives 503, not 401", func(t *testing.T) {
+		f := newFakeKinde(t)
+		f.jwksBroken.Store(true)
 		rec, _ := serve(jwtAuth(t, f), "Bearer "+f.sign(t, f.claims(), "kid-1"))
 		assert.Equal(t, http.StatusServiceUnavailable, rec.Code)
-		assert.Empty(t, rec.Header().Get("WWW-Authenticate"))
 	})
 
 	t.Run("jwt plus introspection requires both", func(t *testing.T) {

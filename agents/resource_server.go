@@ -1,6 +1,7 @@
 package agents
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -14,10 +15,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/MicahParks/jwkset"
 	"github.com/MicahParks/keyfunc/v3"
 	golangjwt "github.com/golang-jwt/jwt/v5"
 	"github.com/kinde-oss/kinde-go/jwt"
+	"golang.org/x/time/rate"
 )
 
 // Verification selects how KindeAgentAuth verifies access tokens.
@@ -37,6 +38,7 @@ const (
 const (
 	defaultClockTolerance = 30 * time.Second
 	defaultHTTPTimeout    = 5 * time.Second
+	jwksRefetchInterval   = 30 * time.Second
 	prmWellKnown          = "oauth-protected-resource"
 )
 
@@ -97,7 +99,7 @@ type Config struct {
 	ResourceName string
 	// ClockTolerance is the leeway for exp and nbf. Defaults to 30 seconds.
 	ClockTolerance time.Duration
-	// HTTPClient is used to call Kinde. Defaults to a client with a 5 second timeout.
+	// HTTPClient is used to call Kinde. The timeout defaults to 5 seconds.
 	HTTPClient *http.Client
 }
 
@@ -122,7 +124,8 @@ type KindeAgentAuth struct {
 	now              func() time.Time
 }
 
-// jwksTransport records whether the last JWKS fetch failed, which keyfunc only logs.
+// jwksTransport records whether the last JWKS fetch failed, which keyfunc only logs. A 200
+// without keys, such as a proxy's maintenance page, is a failure too.
 type jwksTransport struct {
 	next    http.RoundTripper
 	failing *atomic.Bool
@@ -130,8 +133,27 @@ type jwksTransport struct {
 
 func (t jwksTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	resp, err := t.next.RoundTrip(r)
-	t.failing.Store(err != nil || resp.StatusCode != http.StatusOK)
-	return resp, err
+	if err != nil || resp.StatusCode != http.StatusOK {
+		t.failing.Store(true)
+		return resp, err
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
+	resp.Body.Close()
+	var jwks struct {
+		Keys []json.RawMessage `json:"keys"`
+	}
+	if err == nil {
+		err = json.Unmarshal(body, &jwks)
+	}
+	if err == nil && len(jwks.Keys) == 0 {
+		err = errors.New("no keys")
+	}
+	t.failing.Store(err != nil)
+	if err != nil {
+		return nil, fmt.Errorf("invalid JWKS response: %w", err)
+	}
+	resp.Body = io.NopCloser(bytes.NewReader(body))
+	return resp, nil
 }
 
 // ProtectedResourceMetadata is the RFC 9728 protected resource metadata document.
@@ -210,6 +232,9 @@ func NewKindeAgentAuth(cfg Config) (*KindeAgentAuth, error) {
 	}
 
 	introspectClient := *httpClient
+	if introspectClient.Timeout == 0 {
+		introspectClient.Timeout = defaultHTTPTimeout
+	}
 	introspectClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 	issuer := domain + "/oauth2/agents/" + url.PathEscape(cfg.ClientID)
@@ -248,6 +273,10 @@ func NewKindeAgentAuth(cfg Config) (*KindeAgentAuth, error) {
 		keys, err := keyfunc.NewDefaultOverrideCtx(context.Background(), []string{domain + "/.well-known/jwks"}, keyfunc.Override{
 			Client:      &jwksClient,
 			HTTPTimeout: defaultHTTPTimeout,
+			// The default lets a token with an unknown kid hold its request for up to a minute.
+			RateLimitWaitMax: defaultHTTPTimeout,
+			// The default of 5 minutes would also delay recovery from an outage at startup.
+			RefreshUnknownKID: rate.NewLimiter(rate.Every(jwksRefetchInterval), 1),
 		})
 		if err != nil {
 			return nil, fmt.Errorf("failed to create JWKS client: %w", err)
@@ -367,8 +396,9 @@ func (a *KindeAgentAuth) VerifyAccessToken(ctx context.Context, token string) (*
 func (a *KindeAgentAuth) verifyJWT(token string) (golangjwt.MapClaims, error) {
 	parsed, err := jwt.ParseFromString(token, a.jwtOptions...)
 	if err != nil {
-		// An unknown key while Kinde's JWKS can't be fetched is an outage, not a bad token.
-		if errors.Is(err, jwkset.ErrKeyNotFound) && a.jwksFailing.Load() {
+		// Failing to find the key while Kinde's JWKS can't be fetched is an outage, not a bad
+		// token. A lookup refused by the refetch rate limit doesn't wrap jwkset.ErrKeyNotFound.
+		if errors.Is(err, golangjwt.ErrTokenUnverifiable) && a.jwksFailing.Load() {
 			return nil, unavailable("signing keys could not be fetched", err)
 		}
 		return nil, invalidToken("token verification failed", err)
@@ -518,6 +548,8 @@ func (a *KindeAgentAuth) WriteError(w http.ResponseWriter, err error) {
 		writeJSON(w, http.StatusServiceUnavailable, oauthErrorBody{Error: "temporarily_unavailable", ErrorDescription: "authorization server unavailable"})
 		return
 	}
+	// Browser clients can't read the challenge from a cross-origin response otherwise.
+	w.Header().Add("Access-Control-Expose-Headers", "WWW-Authenticate")
 	if errors.Is(err, ErrMissingToken) {
 		w.Header().Set("WWW-Authenticate", buildBearerChallenge([2]string{"resource_metadata", a.prmURL}))
 		writeJSON(w, http.StatusUnauthorized, oauthErrorBody{Error: "unauthorized", ErrorDescription: "bearer token required"})

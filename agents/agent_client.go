@@ -15,7 +15,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/oauth2"
@@ -56,7 +56,9 @@ type AgentClientConfig struct {
 	// Storage persists tokens and the DCR registration. Defaults to memory. frameworks/cli's
 	// keyring session implements it.
 	Storage Storage
-	// HTTPClient is used for every request. Defaults to a client with a 30 second timeout.
+	// HTTPClient is used for every request. If it has no timeout, discovery, registration,
+	// token and revocation requests time out after 30 seconds, and Do doesn't, so it can
+	// return long streams.
 	HTTPClient *http.Client
 	// OpenBrowser opens authURL in the system browser. Required for Connect to sign in.
 	OpenBrowser func(authURL string) error
@@ -108,6 +110,25 @@ type tokenResponse struct {
 	Scope        string `json:"scope"`
 }
 
+// ctxLock is a mutex whose lock gives up when the context ends.
+type ctxLock chan struct{}
+
+func (l ctxLock) lock(ctx context.Context) error {
+	select {
+	case l <- struct{}{}:
+		return nil
+	default:
+	}
+	select {
+	case l <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (l ctxLock) unlock() { <-l }
+
 // KindeAgentClient signs a user in to an OAuth-protected MCP server or API and calls it with a
 // bearer token. It works against any spec-compliant server, with Kinde's quirks handled. It is
 // safe for concurrent use; refreshes are serialised.
@@ -115,20 +136,23 @@ type KindeAgentClient struct {
 	cfg        AgentClientConfig
 	resource   *url.URL
 	httpClient *http.Client
-	// noRedirectClient sends requests that carry the access token or client credentials. A
-	// redirect would forward them (the token even to plain http on the same host), so the 3xx
-	// is returned to the caller instead.
-	noRedirectClient *http.Client
-	storage          Storage
-	now              func() time.Time
+	// resourceClient and authClient send requests that carry the access token or client
+	// credentials. A redirect would forward them (the token even to plain http on the same
+	// host), so neither follows redirects and the 3xx is returned instead.
+	resourceClient *http.Client
+	authClient     *http.Client
+	storage        Storage
+	now            func() time.Time
 
-	mu         sync.Mutex
+	published atomic.Pointer[storedTokens] // tokens, for TokenInfo to read without mu
+	recovered atomic.Uint64                // generation obtained after a 401 on a request that couldn't be resent
+
+	mu         ctxLock // guards the fields below, and is held during sign-in and refresh
 	metadata   *AuthorizationServerMetadata
 	metadataAt time.Time
 	resourceID string // the protected resource identifier from discovery, sent as the resource parameter
 	tokens     *storedTokens
 	generation uint64 // incremented whenever tokens change
-	recovered  uint64 // generation obtained after a 401 on a request that couldn't be resent
 	unsaved    bool   // tokens couldn't be stored yet
 	staleKey   string // storage key holding discarded tokens that couldn't be deleted
 }
@@ -167,37 +191,48 @@ func NewKindeAgentClient(cfg AgentClientConfig) (*KindeAgentClient, error) {
 	if cfg.ClientName == "" {
 		cfg.ClientName = defaultClientName
 	}
+	// Kinde's scoped issuer refuses openid, whatever the server advertises.
+	cfg.Scopes = slices.DeleteFunc(strings.Fields(strings.Join(cfg.Scopes, " ")), func(s string) bool { return s == "openid" })
 	if len(cfg.Scopes) == 0 {
 		cfg.Scopes = []string{"offline"}
 	}
-	httpClient := cfg.HTTPClient
-	if httpClient == nil {
-		httpClient = &http.Client{Timeout: defaultClientTimeout}
+	var resourceClient http.Client
+	if cfg.HTTPClient != nil {
+		resourceClient = *cfg.HTTPClient
 	}
-	noRedirectClient := *httpClient
+	authClient := resourceClient
+	if authClient.Timeout == 0 {
+		authClient.Timeout = defaultClientTimeout
+	}
 	// Discovery follows redirects, but never to plain http: a tampered response there could
 	// replace the token endpoint while keeping the issuer.
-	httpClient = withSecureRedirects(httpClient)
-	noRedirectClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	httpClient := withSecureRedirects(&authClient)
+	noRedirects := func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resourceClient.CheckRedirect = noRedirects
+	authClient.CheckRedirect = noRedirects
 	storage := cfg.Storage
 	if storage == nil {
 		storage = NewMemoryStorage()
 	}
 	return &KindeAgentClient{
-		cfg:              cfg,
-		resource:         resource,
-		httpClient:       httpClient,
-		noRedirectClient: &noRedirectClient,
-		storage:          storage,
-		now:              time.Now,
+		cfg:            cfg,
+		resource:       resource,
+		httpClient:     httpClient,
+		resourceClient: &resourceClient,
+		authClient:     &authClient,
+		storage:        storage,
+		now:            time.Now,
+		mu:             make(ctxLock, 1),
 	}, nil
 }
 
 // Connect discovers the authorization server and makes sure there are usable tokens:
 // stored ones, refreshed ones, or a new browser sign-in.
 func (c *KindeAgentClient) Connect(ctx context.Context) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	if err := c.mu.lock(ctx); err != nil {
+		return err
+	}
+	defer c.mu.unlock()
 	if err := c.ensureMetadataLocked(ctx); err != nil {
 		return err
 	}
@@ -220,28 +255,42 @@ func (c *KindeAgentClient) Connect(ctx context.Context) error {
 }
 
 // Do sends req to the resource with the bearer token, refreshing it when it is about to expire.
+// The URL must be ResourceURL or a path under it. Redirects are returned, not followed.
 // On a 401 it refreshes once and retries; a request with a body is retried only when
 // req.GetBody is set (http.NewRequest sets it for common body types); otherwise the 401 is
 // returned and the refreshed token is used by the next request. If the token can't be
 // refreshed or the refreshed one also gets a 401, the tokens are dropped and the caller
 // should call Connect to sign in again.
 func (c *KindeAgentClient) Do(req *http.Request) (*http.Response, error) {
-	if !sameOrigin(req.URL, c.resource) {
-		return nil, fmt.Errorf("refusing to send the access token to %s: only %s is allowed", origin(req.URL), origin(c.resource))
+	if req.URL == nil {
+		closeBody(req)
+		return nil, errors.New("request has no URL")
+	}
+	// Path is decoded, so this also finds an escaped "..". Opaque would replace the path.
+	if !resourceCovers(c.cfg.ResourceURL, req.URL) || req.URL.Opaque != "" || slices.Contains(strings.Split(req.URL.Path, "/"), "..") {
+		closeBody(req)
+		return nil, fmt.Errorf("refusing to send the access token to %s%s: only %s%s and paths under it are allowed",
+			origin(req.URL), req.URL.EscapedPath(), origin(c.resource), c.resource.EscapedPath())
 	}
 	token, generation, err := c.currentToken(req.Context())
 	if err != nil {
+		closeBody(req)
 		return nil, err
 	}
 	resp, err := c.send(req, req.Body, token)
-	if err != nil || resp.StatusCode != http.StatusUnauthorized {
-		return resp, err
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusUnauthorized {
+		// The recovered token was accepted, so a later 401 can be recovered from again.
+		c.recovered.CompareAndSwap(generation, 0)
+		return resp, nil
 	}
 	if req.Body != nil && req.Body != http.NoBody && req.GetBody == nil {
 		c.recoverTokens(req.Context(), generation)
 		return resp, nil
 	}
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxResponseBytes))
+	// Not drained: the server may keep the body open.
 	resp.Body.Close()
 
 	token, generation, err = c.refreshAfter(req.Context(), generation)
@@ -257,32 +306,67 @@ func (c *KindeAgentClient) Do(req *http.Request) (*http.Response, error) {
 	resp, err = c.send(req, body, token)
 	if err == nil && resp.StatusCode == http.StatusUnauthorized {
 		// The fresh token was rejected too; drop it so Connect signs in again.
-		c.discardTokens(generation)
+		c.discardTokens(req.Context(), generation)
 	}
 	return resp, err
+}
+
+// closeBody closes the body of a request that won't be sent, as http.Client does.
+func closeBody(req *http.Request) {
+	if req.Body != nil {
+		req.Body.Close()
+	}
 }
 
 // recoverTokens replaces the tokens the resource rejected when the request itself can't be
 // resent. Tokens that are rejected after that are dropped, as they are when Do can retry.
 func (c *KindeAgentClient) recoverTokens(ctx context.Context, generation uint64) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.generation == generation && c.recovered == generation {
-		_ = c.clearTokensLocked()
-		return
-	}
 	// The caller gets the 401 either way; after a failure the next request or Connect tries again.
-	if _, next, err := c.refreshAfterLocked(ctx, generation); err == nil {
-		c.recovered = next
+	_, _, _ = c.runLocked(ctx, func() (string, uint64, error) {
+		if c.generation == generation && c.recovered.Load() == generation {
+			return "", 0, c.clearTokensLocked()
+		}
+		token, next, err := c.refreshAfterLocked(ctx, generation)
+		if err == nil {
+			c.recovered.Store(next)
+		}
+		return token, next, err
+	})
+}
+
+// runLocked runs fn with the lock held. If ctx ends first, it returns and fn finishes in the
+// background, so a refresh that has started still saves its tokens.
+func (c *KindeAgentClient) runLocked(ctx context.Context, fn func() (string, uint64, error)) (string, uint64, error) {
+	type result struct {
+		token      string
+		generation uint64
+		err        error
+	}
+	if err := c.mu.lock(ctx); err != nil {
+		return "", 0, err
+	}
+	done := make(chan result, 1)
+	go func() {
+		defer c.mu.unlock()
+		token, generation, err := fn()
+		done <- result{token, generation, err}
+	}()
+	select {
+	case r := <-done:
+		return r.token, r.generation, r.err
+	case <-ctx.Done():
+		return "", 0, ctx.Err()
 	}
 }
 
 // discardTokens clears the tokens the resource rejected, unless a newer generation replaced
 // them. A failed delete can't be returned next to the 401 response, but the tokens aren't
 // loaded again, and the next sign-in overwrites them or reports the storage error.
-func (c *KindeAgentClient) discardTokens(generation uint64) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+func (c *KindeAgentClient) discardTokens(ctx context.Context, generation uint64) {
+	if c.mu.lock(ctx) != nil {
+		return // the next 401 drops them
+	}
+	defer c.mu.unlock()
 	if c.generation == generation {
 		_ = c.clearTokensLocked()
 	}
@@ -295,49 +379,41 @@ func (c *KindeAgentClient) send(req *http.Request, body io.ReadCloser, token str
 		out.Header = make(http.Header)
 	}
 	out.Header.Set("Authorization", "Bearer "+token)
-	return c.noRedirectClient.Do(out)
+	return c.resourceClient.Do(out)
 }
 
-// Disconnect revokes the tokens at the authorization server and clears them from storage.
+// Disconnect revokes the tokens, if the authorization server has a revocation endpoint, and
+// clears them from storage.
 // With forget, the dynamic client registration is cleared too.
 func (c *KindeAgentClient) Disconnect(ctx context.Context, forget bool) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if err := c.ensureMetadataLocked(ctx); err != nil {
+	if err := c.mu.lock(ctx); err != nil {
 		return err
 	}
-	// Stored tokens are revoked whatever scopes they were requested with.
-	tokens := c.tokens
-	if tokens == nil {
-		tokens = c.readTokens()
+	defer c.mu.unlock()
+	// Discovering again could switch to another issuer, leaving the current grant active and stored.
+	if c.metadata == nil {
+		if err := c.ensureMetadataLocked(ctx); err != nil {
+			return err
+		}
 	}
-	var revokeErr error
-	if tokens != nil {
-		identity, ok := c.identityForTokensLocked(tokens)
-		if !ok {
+	// Stored tokens are revoked whatever scopes they were requested with.
+	var errs []error
+	stored := c.replacementLocked()
+	if c.tokens == nil {
+		stored = c.readTokens()
+	} else {
+		errs = append(errs, c.revokeLocked(ctx, c.tokens))
+	}
+	if stored != nil {
+		if _, ok := c.identityForTokensLocked(stored); !ok {
 			// Clearing them would leave them valid at the authorization server.
-			return fmt.Errorf("stored tokens were issued to client %q, not the configured one; disconnect with the configuration used to sign in", tokens.ClientID)
+			c.dropTokensLocked()
+			return errors.Join(append(errs, fmt.Errorf("stored tokens were issued to client %q, not the configured one; disconnect with the configuration used to sign in", stored.ClientID))...)
 		}
-		if c.metadata.RevocationEndpoint != "" {
-			form := url.Values{"token": {tokens.AccessToken}, "token_type_hint": {"access_token"}}
-			if tokens.RefreshToken != "" {
-				form = url.Values{"token": {tokens.RefreshToken}, "token_type_hint": {"refresh_token"}}
-			}
-			// RFC 7009 answers 200 whatever the token's state, so anything else (401, 503, or a
-			// redirect, which isn't followed) means the token may still be valid.
-			if resp, err := c.postForm(ctx, c.metadata.RevocationEndpoint, identity, form); err != nil {
-				revokeErr = fmt.Errorf("failed to revoke tokens: %w", err)
-			} else {
-				if resp.StatusCode != http.StatusOK {
-					revokeErr = fmt.Errorf("failed to revoke tokens: %w", newOAuthError(resp))
-				}
-				resp.Body.Close()
-			}
-		}
+		errs = append(errs, c.revokeLocked(ctx, stored))
 	}
 	// A token left in storage would be loaded again by the next Connect.
-	errs := []error{revokeErr}
-	if err := c.clearTokensLocked(); err != nil {
+	if err := c.deleteTokensLocked(); err != nil {
 		errs = append(errs, err)
 	}
 	if forget {
@@ -348,39 +424,63 @@ func (c *KindeAgentClient) Disconnect(ctx context.Context, forget bool) error {
 	return errors.Join(errs...)
 }
 
+// revokeLocked revokes tokens if the authorization server has a revocation endpoint.
+func (c *KindeAgentClient) revokeLocked(ctx context.Context, tokens *storedTokens) error {
+	identity, ok := c.identityForTokensLocked(tokens)
+	if !ok || c.metadata.RevocationEndpoint == "" {
+		return nil
+	}
+	form := url.Values{"token": {tokens.AccessToken}, "token_type_hint": {"access_token"}}
+	if tokens.RefreshToken != "" {
+		form = url.Values{"token": {tokens.RefreshToken}, "token_type_hint": {"refresh_token"}}
+	}
+	resp, err := c.postForm(ctx, c.metadata.RevocationEndpoint, identity, form)
+	if err != nil {
+		return fmt.Errorf("failed to revoke tokens: %w", err)
+	}
+	defer resp.Body.Close()
+	// RFC 7009 answers 200 whatever the token's state, so anything else (401, 503, or a
+	// redirect, which isn't followed) means the token may still be valid.
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("failed to revoke tokens: %w", newOAuthError(resp))
+	}
+	return nil
+}
+
 // TokenInfo returns details of the current tokens, if Connect has loaded any.
 func (c *KindeAgentClient) TokenInfo() (TokenInfo, bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.tokens == nil {
+	tokens := c.published.Load()
+	if tokens == nil {
 		return TokenInfo{}, false
 	}
-	return TokenInfo{ClientID: c.tokens.ClientID, Scopes: strings.Fields(c.tokens.Scope), ExpiresAt: c.tokens.ExpiresAt}, true
+	return TokenInfo{ClientID: tokens.ClientID, Scopes: strings.Fields(tokens.Scope), ExpiresAt: tokens.ExpiresAt}, true
 }
 
 func (c *KindeAgentClient) currentToken(ctx context.Context) (string, uint64, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if err := c.ensureMetadataLocked(ctx); err != nil {
-		return "", 0, err
-	}
-	if !c.loadTokensLocked() {
-		return "", 0, ErrLoginRequired
-	}
-	if c.expiringLocked() {
-		if err := c.refreshLocked(ctx); err != nil {
+	return c.runLocked(ctx, func() (string, uint64, error) {
+		if err := c.ensureMetadataLocked(ctx); err != nil {
 			return "", 0, err
 		}
-	}
-	return c.tokens.AccessToken, c.generation, nil
+		if !c.loadTokensLocked() {
+			return "", 0, ErrLoginRequired
+		}
+		if c.expiringLocked() {
+			if err := c.refreshLocked(ctx); err != nil {
+				return "", 0, err
+			}
+		} else if c.unsaved {
+			_ = c.persistTokensLocked() // the tokens still work, and the next call tries again
+		}
+		return c.tokens.AccessToken, c.generation, nil
+	})
 }
 
 // refreshAfter refreshes the token the resource rejected, unless another request already did
 // since generation was read. It returns the token to retry with and its generation.
 func (c *KindeAgentClient) refreshAfter(ctx context.Context, generation uint64) (string, uint64, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.refreshAfterLocked(ctx, generation)
+	return c.runLocked(ctx, func() (string, uint64, error) {
+		return c.refreshAfterLocked(ctx, generation)
+	})
 }
 
 func (c *KindeAgentClient) refreshAfterLocked(ctx context.Context, generation uint64) (string, uint64, error) {
@@ -444,7 +544,7 @@ func (c *KindeAgentClient) loginLocked(ctx context.Context) error {
 		return fmt.Errorf("%w: OpenBrowser is required to sign in", ErrLoginRequired)
 	}
 	for attempt := 0; ; attempt++ {
-		identity, err := c.authorizeLocked(ctx)
+		identity, err := c.authorizeLocked(ctx, attempt > 0)
 		var oauthErr *OAuthError
 		if err != nil && errors.As(err, &oauthErr) && oauthErr.Code == "invalid_client" {
 			if identity.dynamic && attempt == 0 {
@@ -461,14 +561,15 @@ func (c *KindeAgentClient) loginLocked(ctx context.Context) error {
 }
 
 // authorizeLocked runs one authorization code + PKCE round trip through the loopback redirect.
-func (c *KindeAgentClient) authorizeLocked(ctx context.Context) (clientIdentity, error) {
+// With register, a dynamic client registers again even if a registration is stored.
+func (c *KindeAgentClient) authorizeLocked(ctx context.Context, register bool) (clientIdentity, error) {
 	loopback, err := startLoopback(c.cfg.RedirectURI)
 	if err != nil {
 		return clientIdentity{}, err
 	}
 	defer loopback.close()
 
-	identity, err := c.identityForLoginLocked(ctx, loopback.redirectURI)
+	identity, err := c.identityForLoginLocked(ctx, loopback.redirectURI, register)
 	if err != nil {
 		return identity, err
 	}
@@ -510,7 +611,7 @@ func (c *KindeAgentClient) authorizationURL(identity clientIdentity, redirectURI
 	q.Set("response_type", "code")
 	q.Set("client_id", identity.id)
 	q.Set("redirect_uri", redirectURI)
-	q.Set("scope", strings.Join(c.scopesLocked(), " "))
+	q.Set("scope", strings.Join(c.cfg.Scopes, " "))
 	q.Set("state", state)
 	q.Set("code_challenge", oauth2.S256ChallengeFromVerifier(verifier))
 	q.Set("code_challenge_method", "S256")
@@ -519,19 +620,28 @@ func (c *KindeAgentClient) authorizationURL(identity clientIdentity, redirectURI
 	return u.String(), nil
 }
 
-// scopesLocked drops openid, which Kinde's scoped issuer refuses, whatever the server advertises.
-func (c *KindeAgentClient) scopesLocked() []string {
-	return slices.DeleteFunc(slices.Clone(c.cfg.Scopes), func(s string) bool { return s == "openid" })
-}
-
 // requestedScope is the scope this client asks for, sorted so it compares regardless of order.
 func (c *KindeAgentClient) requestedScope() string {
-	scopes := c.scopesLocked()
+	scopes := slices.Clone(c.cfg.Scopes)
 	slices.Sort(scopes)
 	return strings.Join(slices.Compact(scopes), " ")
 }
 
+// refreshLocked replaces the tokens, with ones another client sharing the storage already
+// refreshed if there are any: refreshing again could reuse a rotated refresh token.
+//
+// The request isn't cancelled with ctx, as the server may already have rotated the refresh
+// token. authClient's timeout still applies.
 func (c *KindeAgentClient) refreshLocked(ctx context.Context) error {
+	ctx = context.WithoutCancel(ctx)
+	if replacement := c.replacementLocked(); replacement != nil && c.usableLocked(replacement) {
+		newAccessToken := replacement.AccessToken != c.tokens.AccessToken
+		c.setTokensLocked(replacement)
+		// The old access token may have been rejected, so a new refresh token alone isn't enough.
+		if newAccessToken && !c.expiringLocked() {
+			return nil
+		}
+	}
 	if c.tokens == nil || c.tokens.RefreshToken == "" {
 		return ErrLoginRequired
 	}
@@ -548,10 +658,14 @@ func (c *KindeAgentClient) refreshLocked(ctx context.Context) error {
 	if errors.As(err, &oauthErr) {
 		switch oauthErr.Code {
 		case "invalid_grant":
+			if replacement := c.replacementLocked(); replacement != nil && c.usableLocked(replacement) {
+				// Another client refreshed first.
+				return c.refreshLocked(ctx)
+			}
 			// Revoked, expired, or the application was deleted.
 			return errors.Join(fmt.Errorf("%w: %w", ErrLoginRequired, err), c.clearTokensLocked())
 		case "invalid_client":
-			// Only forget the issuer's registration if it's the one that was refused.
+			// Only forget the stored registration if it's the one that was refused.
 			if reg := c.loadRegistration(); reg != nil && reg.ClientID == identity.id {
 				_ = c.storage.DeleteKey(c.registrationKey())
 			}
@@ -565,7 +679,7 @@ func (c *KindeAgentClient) refreshLocked(ctx context.Context) error {
 }
 
 // identityForLoginLocked picks CIMD, then a pre-registered client, then DCR.
-func (c *KindeAgentClient) identityForLoginLocked(ctx context.Context, redirectURI string) (clientIdentity, error) {
+func (c *KindeAgentClient) identityForLoginLocked(ctx context.Context, redirectURI string, register bool) (clientIdentity, error) {
 	if identity, ok := c.staticIdentity(); ok {
 		return identity, nil
 	}
@@ -575,7 +689,7 @@ func (c *KindeAgentClient) identityForLoginLocked(ctx context.Context, redirectU
 	reg := c.loadRegistration()
 	expiring := reg != nil && reg.ClientSecretExpiresAt != 0 &&
 		time.Unix(reg.ClientSecretExpiresAt, 0).Before(c.now().Add(reregisterBeforeExpiry))
-	if reg == nil || expiring || reg.RedirectURI != redirectURI {
+	if register || reg == nil || expiring || reg.RedirectURI != redirectURI {
 		var err error
 		if reg, err = c.registerLocked(ctx, redirectURI); err != nil {
 			return clientIdentity{dynamic: true}, err
@@ -717,7 +831,7 @@ func (c *KindeAgentClient) postForm(ctx context.Context, endpoint string, identi
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
-	return c.noRedirectClient.Do(req)
+	return c.authClient.Do(req)
 }
 
 func (c *KindeAgentClient) tokenRequestLocked(ctx context.Context, identity clientIdentity, form url.Values) (*tokenResponse, error) {
@@ -760,15 +874,14 @@ func (c *KindeAgentClient) saveTokensLocked(identity clientIdentity, resp *token
 			tokens.Scope = previous.Scope
 		}
 	} else if tokens.Scope == "" {
-		tokens.Scope = strings.Join(c.scopesLocked(), " ")
+		tokens.Scope = strings.Join(c.cfg.Scopes, " ")
 	}
 	if resp.ExpiresIn > 0 {
 		tokens.ExpiresAt = c.now().Add(time.Duration(resp.ExpiresIn) * time.Second)
 	}
 	// Keep the new tokens in memory even if storing them fails: a rotated refresh token may
 	// have invalidated the previous one.
-	c.tokens = tokens
-	c.generation++
+	c.setTokensLocked(tokens)
 	return c.persistTokensLocked()
 }
 
@@ -800,15 +913,29 @@ func (c *KindeAgentClient) loadTokensLocked() bool {
 		return false
 	}
 	tokens := c.readTokens()
-	if tokens == nil || tokens.Resource != c.resourceID || tokens.RequestedScope != c.requestedScope() {
+	if tokens == nil || !c.usableLocked(tokens) {
 		return false
 	}
-	if _, ok := c.identityForTokensLocked(tokens); !ok {
-		return false
-	}
-	c.tokens = tokens
-	c.generation++
+	c.setTokensLocked(tokens)
 	return true
+}
+
+func (c *KindeAgentClient) usableLocked(tokens *storedTokens) bool {
+	_, ok := c.identityForTokensLocked(tokens)
+	return ok && tokens.Resource == c.resourceID && tokens.RequestedScope == c.requestedScope()
+}
+
+// replacementLocked returns the stored tokens if another client sharing the storage replaced
+// the ones in memory.
+func (c *KindeAgentClient) replacementLocked() *storedTokens {
+	if c.tokens == nil || c.unsaved {
+		return nil
+	}
+	stored := c.readTokens()
+	if stored == nil || stored.AccessToken == c.tokens.AccessToken && stored.RefreshToken == c.tokens.RefreshToken {
+		return nil
+	}
+	return stored
 }
 
 // readTokens returns the stored tokens for this issuer and resource, whichever client they were issued to.
@@ -824,15 +951,31 @@ func (c *KindeAgentClient) readTokens() *storedTokens {
 	return &tokens
 }
 
-func (c *KindeAgentClient) dropTokensLocked() {
-	c.tokens = nil
-	c.unsaved = false
+// setTokensLocked starts a new generation. Tokens aren't modified after they're set.
+func (c *KindeAgentClient) setTokensLocked(tokens *storedTokens) {
+	c.tokens = tokens
 	c.generation++
+	c.published.Store(tokens)
 }
 
-// clearTokensLocked drops the tokens from memory and storage. If they can't be deleted from
-// storage, they still aren't loaded again.
+func (c *KindeAgentClient) dropTokensLocked() {
+	c.setTokensLocked(nil)
+	c.unsaved = false
+}
+
+// clearTokensLocked drops the tokens from memory and storage, but keeps stored ones that
+// replaced them.
 func (c *KindeAgentClient) clearTokensLocked() error {
+	if c.replacementLocked() != nil {
+		c.dropTokensLocked()
+		return nil
+	}
+	return c.deleteTokensLocked()
+}
+
+// deleteTokensLocked drops the tokens from memory and whatever is stored. If that can't be
+// deleted, it still isn't loaded again.
+func (c *KindeAgentClient) deleteTokensLocked() error {
 	c.dropTokensLocked()
 	key := c.tokenKey()
 	if err := c.storage.DeleteKey(key); err != nil {
@@ -858,14 +1001,15 @@ func (c *KindeAgentClient) expiringLocked() bool {
 	return !c.now().Add(window).Before(c.tokens.ExpiresAt)
 }
 
-// Tokens are keyed by (issuer, resource); the registration by issuer, with its redirect URI
-// checked on login. Keys are hashed so they're safe for any keyring backend.
+// Tokens are keyed by (issuer, resource) and the registration by (issuer, configured redirect
+// URI). Login also checks the actual redirect URI, whose port may be ephemeral. Keys are hashed
+// so they're safe for any keyring backend.
 func (c *KindeAgentClient) tokenKey() string {
 	return "kinde_agent_tokens_" + storageHash(c.metadata.Issuer, c.cfg.ResourceURL)
 }
 
 func (c *KindeAgentClient) registrationKey() string {
-	return "kinde_agent_registration_" + storageHash(c.metadata.Issuer)
+	return "kinde_agent_registration_" + storageHash(c.metadata.Issuer, c.cfg.RedirectURI)
 }
 
 func storageHash(parts ...string) string {

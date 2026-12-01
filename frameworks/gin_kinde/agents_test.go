@@ -19,6 +19,22 @@ const (
 	agentResourceURL = "https://api.example.com/mcp"
 )
 
+func TestMountProtectedResourceMetadataEscapedPath(t *testing.T) {
+	auth, err := agents.NewKindeAgentAuth(agents.Config{
+		Domain:       "https://yourbiz.kinde.com",
+		ClientID:     agentAppID,
+		ClientSecret: "secret",
+		ResourceURL:  "https://api.example.com/my%20mcp",
+	})
+	require.NoError(t, err)
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	MountProtectedResourceMetadata(router, auth)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, auth.ProtectedResourceMetadataURL(), nil))
+	assert.Equal(t, http.StatusOK, rec.Code)
+}
+
 // newAgentTestRouter protects /mcp and /docs with an introspection server that accepts activeToken.
 func newAgentTestRouter(t *testing.T) (*gin.Engine, string) {
 	t.Helper()

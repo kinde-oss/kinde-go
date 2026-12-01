@@ -49,7 +49,7 @@ func normalizeDomain(domain string) (string, error) {
 	if err := requireSecureURL(u); err != nil {
 		return "", err
 	}
-	return u.Scheme + "://" + u.Host, nil
+	return u.Scheme + "://" + strings.ToLower(u.Host), nil
 }
 
 // requireSecureURL refuses anything but https, except http on a loopback host.
@@ -107,8 +107,24 @@ func origin(u *url.URL) string {
 	return u.Scheme + "://" + u.Host
 }
 
+// sameOrigin treats an omitted port as the scheme's default.
 func sameOrigin(a, b *url.URL) bool {
-	return strings.EqualFold(a.Scheme, b.Scheme) && strings.EqualFold(a.Host, b.Host)
+	return strings.EqualFold(a.Scheme, b.Scheme) &&
+		strings.EqualFold(a.Hostname(), b.Hostname()) &&
+		effectivePort(a) == effectivePort(b)
+}
+
+func effectivePort(u *url.URL) string {
+	if port := u.Port(); port != "" {
+		return port
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "https":
+		return "443"
+	case "http":
+		return "80"
+	}
+	return ""
 }
 
 // wellKnownURL inserts a well-known segment between the host and the path of u,

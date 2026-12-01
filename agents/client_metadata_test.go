@@ -33,6 +33,8 @@ func TestBuildClientMetadataDocument(t *testing.T) {
 			"client_id with root path":   func(o *ClientMetadataOptions) { o.ClientID = "https://agent.example.com/" },
 			"client_id over http":        func(o *ClientMetadataOptions) { o.ClientID = "http://agent.example.com/cimd.json" },
 			"client_id with a query":     func(o *ClientMetadataOptions) { o.ClientID = "https://agent.example.com/cimd.json?x=1" },
+			"client_id with empty query": func(o *ClientMetadataOptions) { o.ClientID = "https://agent.example.com/cimd.json?" },
+			"other loopback redirect":    func(o *ClientMetadataOptions) { o.RedirectURIs = []string{"http://127.0.0.2/cb"} },
 			"client_id with userinfo":    func(o *ClientMetadataOptions) { o.ClientID = "https://u:p@agent.example.com/cimd.json" },
 			"empty client_name":          func(o *ClientMetadataOptions) { o.ClientName = " " },
 			"no redirect URIs":           func(o *ClientMetadataOptions) { o.RedirectURIs = nil },

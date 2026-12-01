@@ -1,6 +1,9 @@
 package gin_kinde
 
 import (
+	"net/url"
+	"strings"
+
 	"github.com/gin-gonic/gin"
 	"github.com/kinde-oss/kinde-go/agents"
 )
@@ -17,6 +20,10 @@ import (
 func MountProtectedResourceMetadata(router *gin.Engine, auth *agents.KindeAgentAuth) {
 	handler := gin.WrapH(auth.ProtectedResourceMetadataHandler())
 	for _, path := range auth.ProtectedResourceMetadataPaths() {
+		// Gin matches decoded paths, but ':' and '*' would become wildcards.
+		if decoded, err := url.PathUnescape(path); err == nil && !strings.ContainsAny(decoded, ":*") {
+			path = decoded
+		}
 		router.GET(path, handler)
 		router.OPTIONS(path, handler)
 	}
